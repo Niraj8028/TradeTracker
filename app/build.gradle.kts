@@ -52,6 +52,12 @@ android {
         debug { isMinifyEnabled = false }
         release {
             isMinifyEnabled = true
+            // Play asks for native debug symbols. The only .so files here are
+            // AndroidX prebuilts (graphics-path, datastore), but bundling what
+            // symbols they carry costs nothing and clears the warning.
+            ndk {
+                debugSymbolLevel = "SYMBOL_TABLE"
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
