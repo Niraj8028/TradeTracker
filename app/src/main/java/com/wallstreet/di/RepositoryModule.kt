@@ -2,11 +2,13 @@ package com.wallstreet.di
 
 import com.wallstreet.data.repository.AnalyticsRepositoryImp
 import com.wallstreet.data.repository.AuthRepositoryImpl
+import com.wallstreet.data.repository.FeedbackRepositoryImpl
 import com.wallstreet.data.repository.TradeRepositoryImpl
 import com.wallstreet.data.repository.StrategyRepositoryImpl
 import com.wallstreet.data.repository.UserRepositoryImpl
 import com.wallstreet.domain.repository.AnalyticsRepository
 import com.wallstreet.domain.repository.AuthRepository
+import com.wallstreet.domain.repository.FeedbackRepository
 import com.wallstreet.domain.repository.TradeRepository
 import com.wallstreet.domain.repository.StrategyRepository
 import com.wallstreet.domain.repository.UserRepository
@@ -25,4 +27,5 @@ val repositoryModule = module {
     }
     single<AnalyticsRepository> { AnalyticsRepositoryImp() }
     single<UserRepository> { UserRepositoryImpl(get()) }
+    single<FeedbackRepository> { FeedbackRepositoryImpl(get()) }
 }

@@ -13,12 +13,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import com.wallstreet.core.notification.PendingDeepLink
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
@@ -101,6 +104,16 @@ fun HomeNavigation(onLogout: () -> Unit, modifier: Modifier = Modifier) {
         },
         AppRoute.Home.DashboardRoute
     )
+
+    val openLogTradeRequested by PendingDeepLink.openLogTrade.collectAsState()
+    LaunchedEffect(openLogTradeRequested) {
+        if (openLogTradeRequested) {
+            if (homeBackStack.last() != AppRoute.Home.LogTradeRoute) {
+                homeBackStack.add(AppRoute.Home.LogTradeRoute)
+            }
+            PendingDeepLink.consume()
+        }
+    }
 
     Scaffold(
         modifier = modifier,

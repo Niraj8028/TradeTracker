@@ -4,6 +4,7 @@ import com.wallstreet.presentation.analytics.AnalyticsViewModel
 import com.wallstreet.presentation.auth.login.LoginViewModel
 import com.wallstreet.presentation.auth.verification.EmailVerifyViewModel
 import com.wallstreet.presentation.auth.register.RegisterViewModel
+import com.wallstreet.presentation.profile.FeedbackViewModel
 import com.wallstreet.presentation.profile.ProfileViewModel
 import com.wallstreet.presentation.log_trade.LogTradeViewModel
 import com.wallstreet.presentation.home.HomeViewModel
@@ -19,6 +20,7 @@ val viewModelModule = module {
     viewModelOf(::LoginViewModel)
     viewModelOf(::RegisterViewModel)
     viewModelOf(::ProfileViewModel)
+    viewModelOf(::FeedbackViewModel)
     viewModelOf(::LogTradeViewModel)
     viewModelOf(::HomeViewModel)
     viewModelOf(::EmailVerifyViewModel)

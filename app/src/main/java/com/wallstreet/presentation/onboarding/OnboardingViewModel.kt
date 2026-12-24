@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.wallstreet.core.preferences.CurrencyPreferences
 import com.wallstreet.core.result.Result
+import com.wallstreet.data.reminder.ReminderScheduler
 import com.wallstreet.domain.analytics.AnalyticsManager
 import com.wallstreet.domain.usecase.onboarding.CompleteOnboardingUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,6 +17,7 @@ class OnboardingViewModel(
     private val analyticsManager: AnalyticsManager,
     private val completeOnboardingUseCase: CompleteOnboardingUseCase,
     private val currencyPreferences: CurrencyPreferences,
+    private val reminderScheduler: ReminderScheduler,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(OnboardingUiState())
@@ -87,6 +89,10 @@ class OnboardingViewModel(
                 else -> {
                     // Only mirror the choice into the local cache once the account write landed.
                     currencyPreferences.setCurrency(state.selectedCurrency)
+                    // Scheduled unconditionally: covers both notification permission outcomes and
+                    // pre-Android-13 devices where the Notifications step never runs at all. The
+                    // worker itself checks the live permission before posting anything.
+                    reminderScheduler.schedule()
                     _uiState.update { it.copy(finished = true) }
                 }
             }

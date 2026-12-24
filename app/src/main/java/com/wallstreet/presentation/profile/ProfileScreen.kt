@@ -1,5 +1,6 @@
 package com.wallstreet.presentation.profile
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -31,6 +32,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Feedback
 import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.PersonRemove
@@ -46,6 +48,7 @@ import com.wallstreet.core.util.haptic
 import com.wallstreet.core.util.hapticClickable
 import com.wallstreet.core.util.openUrl
 import com.wallstreet.presentation.profile.components.ConfirmationDialog
+import com.wallstreet.presentation.profile.components.FeedbackSheet
 import com.wallstreet.presentation.profile.components.ThemeToggle
 import com.wallstreet.ui.theme.DangerRed
 import com.wallstreet.ui.theme.LocalCurrencySymbol
@@ -68,9 +71,19 @@ fun ProfileScreen(
     val currentCurrencyCode by currencyPrefs.currencyCode.collectAsState(initial = "USD")
     var showCurrencySheet by remember { mutableStateOf(false) }
     var showLogoutDialog by remember { mutableStateOf(false) }
+    var showFeedbackSheet by remember { mutableStateOf(false) }
+    val feedbackViewModel: FeedbackViewModel = koinViewModel()
+    val feedbackState by feedbackViewModel.actionState.collectAsStateWithLifecycle()
 
     LaunchedEffect(isLoggedOut) {
         if (isLoggedOut) onLogout()
+    }
+
+    LaunchedEffect(feedbackState) {
+        if (feedbackState is FeedbackActionState.Success) {
+            Toast.makeText(context, "Thanks — we got it.", Toast.LENGTH_SHORT).show()
+            feedbackViewModel.resetState()
+        }
     }
 
     if (user == null) {
@@ -164,6 +177,16 @@ fun ProfileScreen(
                 label = "Currency",
                 sublabel = "${LocalCurrencySymbol.current} · $currentCurrencyCode",
                 onClick = { showCurrencySheet = true }
+            )
+        }
+
+        // ── Support ──────────────────────────────────────────────────
+        ProfileSection(label = "SUPPORT") {
+            ProfileMenuItem(
+                icon = Icons.Filled.Feedback,
+                label = "Suggest a Feature / Report a Bug",
+                sublabel = "Tell us what's on your mind",
+                onClick = { showFeedbackSheet = true }
             )
         }
 
@@ -299,6 +322,14 @@ fun ProfileScreen(
                 }
             }
         }
+    }
+
+    if (showFeedbackSheet) {
+        FeedbackSheet(
+            actionState = feedbackState,
+            onDismiss = { showFeedbackSheet = false },
+            onSubmit = { type, message -> feedbackViewModel.submit(type, message) }
+        )
     }
 
     ConfirmationDialog(

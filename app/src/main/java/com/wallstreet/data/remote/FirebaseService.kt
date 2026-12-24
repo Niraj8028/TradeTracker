@@ -11,6 +11,7 @@ object FirebaseService {
         const val USERS = "users"
         const val TRADES = "trades"
         const val STRATEGIES = "strategies"
+        const val FEEDBACK = "feedback"
     }
 
 }

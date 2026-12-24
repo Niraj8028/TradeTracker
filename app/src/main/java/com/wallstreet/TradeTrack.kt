@@ -1,10 +1,14 @@
 package com.wallstreet
 
 import android.app.Application
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.os.Build
 import com.google.firebase.Firebase
 import com.google.firebase.FirebaseApp
 import com.google.firebase.initialize
 import com.wallstreet.core.logging.CrashlyticsTree
+import com.wallstreet.data.reminder.ReminderWorker
 import com.wallstreet.di.appModule
 import com.wallstreet.di.databaseModule
 import com.wallstreet.di.firebaseModule
@@ -29,6 +33,8 @@ class TradeTrack: Application() {
             Timber.plant(CrashlyticsTree())
         }
 
+        createReminderNotificationChannel()
+
         startKoin {
             androidLogger(Level.DEBUG)
             androidContext(this@TradeTrack)
@@ -42,5 +48,17 @@ class TradeTrack: Application() {
                 viewModelModule
             )
         }
+    }
+
+    private fun createReminderNotificationChannel() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val channel = NotificationChannel(
+            ReminderWorker.CHANNEL_ID,
+            getString(R.string.notification_channel_journal_name),
+            NotificationManager.IMPORTANCE_DEFAULT
+        ).apply {
+            description = getString(R.string.notification_channel_journal_description)
+        }
+        getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
     }
 }

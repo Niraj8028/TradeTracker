@@ -17,6 +17,13 @@
     <string name="onboarding_enable_notifications">Enable notifications</string>
     <string name="onboarding_maybe_later">Maybe later</string>
 
+    <!-- Journal reminder notification -->
+    <string name="notification_channel_journal_name">Journal reminders</string>
+    <string name="notification_channel_journal_description">Nudges to log today\'s trades and keep your journaling streak going.</string>
+    <string name="notification_journal_reminder_title_default">Don\'t forget to log today\'s trades</string>
+    <string name="notification_journal_reminder_title_streak">Your %1$d-day streak ends tonight</string>
+    <string name="notification_journal_reminder_body">Log a trade to keep your journal up to date.</string>
+
     <!-- Auth Common -->
     <string name="auth_email_address">Email Address</string>
     <string name="auth_email_placeholder">Enter your email id</string>
