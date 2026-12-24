@@ -200,7 +200,13 @@ class LogTradeViewModel(
                 is Result.Success -> {
                     if (before?.imageUrl != null && before.imageUrl != image) screenshotStore.discard(before.imageUrl)
                     original = null
-                    _uiState.value = LogTradeUiState(strategies = state.strategies, success = true)
+                    // A clean form, but keep what the journal feeds in: it may already have refreshed.
+                    _uiState.update {
+                        LogTradeUiState(
+                            strategies = it.strategies, recentSymbols = it.recentSymbols,
+                            plan = it.plan, today = it.today, success = true,
+                        )
+                    }
                 }
                 Result.Loading -> Unit
             }
