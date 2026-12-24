@@ -7,6 +7,7 @@ import com.wallstreet.domain.model.HomeStats
 import com.wallstreet.domain.model.MistakesAnalysisData
 import com.wallstreet.domain.model.RecentTradeItem
 import com.wallstreet.domain.model.SymbolStat
+import com.wallstreet.domain.analytics.ReviewPrompt
 import com.wallstreet.domain.analytics.TodayStatus
 import com.wallstreet.domain.model.TimePeriod
 import com.wallstreet.domain.model.TradingPlan
@@ -24,7 +25,8 @@ sealed class HomeUiState {
         val mistakesAnalysisData: MistakesAnalysisData,
         val symbolPerformance: List<SymbolStat>,
         val plan: TradingPlan,
-        val today: TodayStatus
+        val today: TodayStatus,
+        val review: ReviewPrompt? = null
     ) : HomeUiState()
 }
 

@@ -5,7 +5,9 @@ import androidx.lifecycle.viewModelScope
 import com.wallstreet.core.preferences.CurrencyPreferences
 import com.wallstreet.core.result.Result
 import com.wallstreet.domain.model.User
+import com.wallstreet.domain.repository.ReviewNotesRepository
 import com.wallstreet.domain.repository.TradeRepository
+import com.wallstreet.domain.repository.TradingPlanRepository
 import com.wallstreet.domain.repository.UserRepository
 import com.wallstreet.domain.usecase.auth.DeleteAccountUseCase
 import com.wallstreet.domain.usecase.auth.GetCurrentUserUseCase
@@ -24,6 +26,8 @@ class ProfileViewModel(
     private val tradeRepository: TradeRepository,
     private val currencyPreferences: CurrencyPreferences,
     private val userRepository: UserRepository,
+    private val tradingPlanRepository: TradingPlanRepository,
+    private val reviewNotesRepository: ReviewNotesRepository,
 ) : ViewModel() {
 
     val user: User? = getCurrentUserUseCase()
@@ -87,7 +91,11 @@ class ProfileViewModel(
         _deleteState.value = DeleteUiState.Loading
         when (val result: Result<Boolean> = deleteAccountUseCase()) {
             is Result.Success -> {
-                user?.id?.let { tradeRepository.clearLocalData(it) }
+                user?.id?.let {
+                    tradeRepository.clearLocalData(it)
+                    tradingPlanRepository.clearLocalData(it)
+                    reviewNotesRepository.clearLocalData(it)
+                }
                 _deleteState.value = DeleteUiState.Success
             }
             is Result.Error -> _deleteState.value = Error(result.message)

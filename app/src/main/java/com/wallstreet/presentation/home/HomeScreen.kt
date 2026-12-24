@@ -25,6 +25,7 @@ import com.wallstreet.domain.model.TimePeriod
 import com.wallstreet.presentation.home.components.EquityCurveChart
 import com.wallstreet.presentation.home.components.HeatMapCard
 import com.wallstreet.presentation.home.components.RecentTradesSection
+import com.wallstreet.presentation.home.components.ReviewPromptCard
 import com.wallstreet.presentation.home.components.StatsRow
 import com.wallstreet.presentation.home.components.TodayCard
 import com.wallstreet.presentation.home.components.MainPnLCard
@@ -39,6 +40,7 @@ data class HomeLinks(
     val onSeeAllTrades: () -> Unit = {},
     val onSeeMistakes: () -> Unit = {},
     val onEditPlan: () -> Unit = {},
+    val onReview: () -> Unit = {},
 )
 
 @Composable
@@ -132,6 +134,7 @@ fun SuccessView(
         )
         StatsRow(stats = uiState.stats)
         TodayCard(today = uiState.today, plan = uiState.plan, onEditPlan = links.onEditPlan)
+        uiState.review?.let { ReviewPromptCard(prompt = it, onClick = links.onReview) }
         EquityCurveChart(
             equityCurveData = uiState.equityCurveData,
             selectedPeriod = selectedPeriod,

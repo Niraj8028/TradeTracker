@@ -13,4 +13,7 @@ interface TradingPlanRepository {
 
     /** Brings the plan over from the account the first time someone signs in on a new phone. */
     suspend fun restorePlanIfMissing(userId: String)
+
+    /** Forgets the limits kept on this phone, once the account is gone. */
+    suspend fun clearLocalData(userId: String)
 }

@@ -19,10 +19,15 @@
 
     <!-- Journal reminder notification -->
     <string name="notification_channel_journal_name">Journal reminders</string>
-    <string name="notification_channel_journal_description">Nudges to log today\'s trades and keep your journaling streak going.</string>
+    <string name="notification_channel_journal_description">Nudges to log today\'s trades, keep your journaling streak going and review your week.</string>
     <string name="notification_journal_reminder_title_default">Don\'t forget to log today\'s trades</string>
     <string name="notification_journal_reminder_title_streak">Your %1$d-day streak ends tonight</string>
     <string name="notification_journal_reminder_body">Log a trade to keep your journal up to date.</string>
+    <string name="notification_review_title">Your trading week is ready to review</string>
+    <plurals name="notification_review_body">
+        <item quantity="one">You closed %1$d trade. See what stood out and pick one thing to work on.</item>
+        <item quantity="other">You closed %1$d trades. See what stood out and pick one thing to work on.</item>
+    </plurals>
 
     <!-- Auth Common -->
     <string name="auth_email_address">Email Address</string>

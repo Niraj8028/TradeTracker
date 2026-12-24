@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.PersonRemove
 import androidx.compose.material.icons.filled.PrivacyTip
+import androidx.compose.material.icons.filled.EventNote
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Speed
@@ -67,6 +68,7 @@ fun ProfileScreen(
     onEditPlan: () -> Unit = {},
     onImportTrades: () -> Unit = {},
     onSeeAllTrades: () -> Unit = {},
+    onReview: () -> Unit = {},
 ) {
     val user = viewModel.user
     val isLoggedOut by viewModel.isLoggedOut.collectAsStateWithLifecycle()
@@ -205,6 +207,17 @@ fun ProfileScreen(
                 label = "Import Trades",
                 sublabel = "From your broker's CSV file",
                 onClick = onImportTrades
+            )
+            HorizontalDivider(
+                modifier = Modifier.padding(start = 56.dp),
+                color = MaterialTheme.colorScheme.outline.copy(0.4f),
+                thickness = 0.5.dp
+            )
+            ProfileMenuItem(
+                icon = Icons.Filled.EventNote,
+                label = "Weekly & Monthly Review",
+                sublabel = "See what stood out and pick one thing to work on",
+                onClick = onReview
             )
             HorizontalDivider(
                 modifier = Modifier.padding(start = 56.dp),

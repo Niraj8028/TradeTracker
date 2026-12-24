@@ -14,4 +14,5 @@ class FakeTradingPlanRepository(initial: TradingPlan = TradingPlan()) : TradingP
         return Result.Success(Unit)
     }
     override suspend fun restorePlanIfMissing(userId: String) = Unit
+    override suspend fun clearLocalData(userId: String) { plan.value = TradingPlan() }
 }

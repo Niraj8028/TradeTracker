@@ -43,6 +43,7 @@ import com.wallstreet.presentation.analytics.AnalyticsTab
 import com.wallstreet.presentation.log_trade.LogTradeScreen
 import com.wallstreet.presentation.profile.ProfileScreen
 import com.wallstreet.presentation.profile.screens.DeleteAccountScreen
+import com.wallstreet.presentation.review.ReviewScreen
 import com.wallstreet.presentation.strategy.StrategiesScreen
 import com.wallstreet.presentation.strategy.detail.StrategyDetailsScreen
 import kotlinx.serialization.modules.SerializersModule
@@ -107,6 +108,10 @@ fun HomeNavigation(onLogout: () -> Unit, modifier: Modifier = Modifier) {
                         AppRoute.Home.ImportTradesRoute.serializer()
                     )
                     subclass(
+                        AppRoute.Home.ReviewRoute::class,
+                        AppRoute.Home.ReviewRoute.serializer()
+                    )
+                    subclass(
                         AppRoute.Home.StrategyDetailRoute::class,
                         AppRoute.Home.StrategyDetailRoute.serializer()
                     )
@@ -133,6 +138,16 @@ fun HomeNavigation(onLogout: () -> Unit, modifier: Modifier = Modifier) {
         if (openLogTradeRequested) {
             if (homeBackStack.last() != AppRoute.Home.LogTradeRoute) {
                 homeBackStack.add(AppRoute.Home.LogTradeRoute)
+            }
+            PendingDeepLink.consume()
+        }
+    }
+
+    val openReviewRequested by PendingDeepLink.openReview.collectAsState()
+    LaunchedEffect(openReviewRequested) {
+        if (openReviewRequested) {
+            if (homeBackStack.last() != AppRoute.Home.ReviewRoute) {
+                homeBackStack.add(AppRoute.Home.ReviewRoute)
             }
             PendingDeepLink.consume()
         }
@@ -209,6 +224,7 @@ fun HomeNavigation(onLogout: () -> Unit, modifier: Modifier = Modifier) {
                                     homeBackStack.add(AppRoute.Home.AnalyticsRoute)
                                 },
                                 onEditPlan = { homeBackStack.add(AppRoute.Home.TradingPlanRoute) },
+                                onReview = { homeBackStack.add(AppRoute.Home.ReviewRoute) },
                             )
                         )
                     }
@@ -226,6 +242,12 @@ fun HomeNavigation(onLogout: () -> Unit, modifier: Modifier = Modifier) {
                     }
                     entry<AppRoute.Home.TradingPlanRoute> {
                         TradingPlanScreen(onBack = goBack)
+                    }
+                    entry<AppRoute.Home.ReviewRoute> {
+                        ReviewScreen(
+                            onBack = goBack,
+                            onOpenTrade = { homeBackStack.add(AppRoute.Home.JournalDetailRoute(it)) }
+                        )
                     }
                     entry<AppRoute.Home.ImportTradesRoute> {
                         ImportTradesScreen(
@@ -254,7 +276,8 @@ fun HomeNavigation(onLogout: () -> Unit, modifier: Modifier = Modifier) {
                             onDeleteAccount = { homeBackStack.add(AppRoute.Home.DeleteAccountRoute) },
                             onEditPlan = { homeBackStack.add(AppRoute.Home.TradingPlanRoute) },
                             onImportTrades = { homeBackStack.add(AppRoute.Home.ImportTradesRoute) },
-                            onSeeAllTrades = { homeBackStack.add(AppRoute.Home.TradeHistoryRoute) }
+                            onSeeAllTrades = { homeBackStack.add(AppRoute.Home.TradeHistoryRoute) },
+                            onReview = { homeBackStack.add(AppRoute.Home.ReviewRoute) }
                         )
                     }
                     entry<AppRoute.Home.CalendarRoute> {

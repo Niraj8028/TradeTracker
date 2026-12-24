@@ -72,6 +72,17 @@ class TradingPlanRepositoryImpl(
         }
     }
 
+    override suspend fun clearLocalData(userId: String) {
+        val keys = Keys(userId)
+        context.dataStore.edit { prefs ->
+            prefs.remove(keys.saved)
+            prefs.remove(keys.account)
+            prefs.remove(keys.riskPercent)
+            prefs.remove(keys.dailyLoss)
+            prefs.remove(keys.dailyTrades)
+        }
+    }
+
     private suspend fun storeLocally(userId: String, plan: TradingPlan) {
         val keys = Keys(userId)
         context.dataStore.edit { prefs ->

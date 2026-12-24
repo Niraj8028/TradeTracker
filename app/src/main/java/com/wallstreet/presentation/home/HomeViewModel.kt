@@ -5,7 +5,9 @@ import androidx.lifecycle.viewModelScope
 import com.wallstreet.data.sync.SyncScheduler
 import com.wallstreet.domain.model.TimePeriod
 import com.wallstreet.domain.repository.AuthRepository
+import com.wallstreet.domain.analytics.ReviewPrompt
 import com.wallstreet.domain.analytics.TodayStatus
+import com.wallstreet.domain.repository.ReviewNotesRepository
 import com.wallstreet.domain.repository.TradeRepository
 import com.wallstreet.domain.repository.TradingPlanRepository
 import java.time.LocalDate
@@ -42,7 +44,8 @@ class HomeViewModel(
     private val authRepository: AuthRepository,
     private val syncScheduler: SyncScheduler,
     private val tradeRepository: TradeRepository,
-    private val tradingPlanRepository: TradingPlanRepository
+    private val tradingPlanRepository: TradingPlanRepository,
+    private val reviewNotesRepository: ReviewNotesRepository
 ) : ViewModel() {
 
     init {
@@ -51,6 +54,7 @@ class HomeViewModel(
             viewModelScope.launch {
                 tradeRepository.seedFromFirestore(userId)
                 tradingPlanRepository.restorePlanIfMissing(userId)
+                reviewNotesRepository.restoreMissing(userId)
             }
         }
     }
@@ -65,8 +69,9 @@ class HomeViewModel(
             combine(
                 getTradesUsecase(userId, period),
                 getTradesUsecase(userId, heatmapPeriod),
-                tradingPlanRepository.observePlan(userId)
-            ) { trades, heatmapTrades, plan ->
+                tradingPlanRepository.observePlan(userId),
+                reviewNotesRepository.observeNotes(userId)
+            ) { trades, heatmapTrades, plan, reviewNotes ->
                 HomeUiState.Success(
                     stats = getHomeStateUsecase(trades),
                     recentTrades = getRecentTradeData(heatmapTrades),
@@ -76,7 +81,9 @@ class HomeViewModel(
                     mistakesAnalysisData = mistakesAnalysisUsecase(trades),
                     symbolPerformance = symbolPerformanceUsecase(trades),
                     plan = plan,
-                    today = TodayStatus.of(trades, plan, LocalDate.now())
+                    today = TodayStatus.of(trades, plan, LocalDate.now()),
+                    // The heat map always covers at least a month, so last week is in there.
+                    review = ReviewPrompt.of(heatmapTrades, reviewNotes, LocalDate.now())
                 ) as HomeUiState
             }
                 .flowOn(Dispatchers.Default)

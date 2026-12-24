@@ -84,6 +84,12 @@ class MainActivity : ComponentActivity() {
     private fun handleDeepLinkIntent(intent: Intent?) {
         if (intent?.getBooleanExtra(EXTRA_OPEN_LOG_TRADE, false) == true) {
             PendingDeepLink.requestLogTrade()
+            // Used up: otherwise rotating the phone would open the screen again.
+            intent.removeExtra(EXTRA_OPEN_LOG_TRADE)
+        }
+        if (intent?.getBooleanExtra(EXTRA_OPEN_REVIEW, false) == true) {
+            PendingDeepLink.requestReview()
+            intent.removeExtra(EXTRA_OPEN_REVIEW)
         }
     }
 
@@ -141,5 +147,6 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_OPEN_LOG_TRADE = "open_log_trade"
+        const val EXTRA_OPEN_REVIEW = "open_review"
     }
 }
