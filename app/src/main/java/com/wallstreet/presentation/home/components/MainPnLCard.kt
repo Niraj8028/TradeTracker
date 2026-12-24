@@ -100,7 +100,8 @@ fun MainPnLCard(
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "${stats.totalTrades} trades this period",
+                text = "${stats.totalTrades} ${if (stats.totalTrades == 1) "trade" else "trades"} this period" +
+                    if (stats.openTrades > 0) " · ${stats.openTrades} open" else "",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,

@@ -37,7 +37,7 @@ import kotlin.math.abs
 @Composable
 fun TopMistakesCard(
     data: MistakesAnalysisData,
-    onViewAll: () -> Unit = {},
+    onViewAll: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val shape = RoundedCornerShape(16.dp)
@@ -83,7 +83,7 @@ fun TopMistakesCard(
 }
 
 @Composable
-private fun MistakesCardHeader(onViewAll: () -> Unit) {
+private fun MistakesCardHeader(onViewAll: (() -> Unit)?) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -109,13 +109,15 @@ private fun MistakesCardHeader(onViewAll: () -> Unit) {
                 overflow = TextOverflow.Ellipsis
             )
         }
-        TextButton(onClick = onViewAll) {
-            Text(
-                text = "View All →",
-                style = MaterialTheme.typography.labelMedium,
-                color = PrimaryBlue,
-                fontWeight = FontWeight.SemiBold
-            )
+        if (onViewAll != null) {
+            TextButton(onClick = onViewAll) {
+                Text(
+                    text = "View All →",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = PrimaryBlue,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
         }
     }
 }

@@ -177,9 +177,6 @@ private fun StrategyDetailSuccess(
         SymbolPerformanceCard(symbols = state.symbolPerformance)
         DayWisePerformance(dayPerformance = state.dayPerformance)
         TrendPerformanceCard(data = state.trendPerformance)
-        TopMistakesCard(
-            data = state.mistakesAnalysisData,
-            onViewAll = {}
-        )
+        TopMistakesCard(data = state.mistakesAnalysisData)
     }
 }

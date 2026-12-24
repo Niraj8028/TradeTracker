@@ -33,6 +33,13 @@ import androidx.savedstate.serialization.SavedStateConfiguration
 import com.wallstreet.presentation.analytics.AnalyticsScreen
 import com.wallstreet.presentation.components.AppBottomBar
 import com.wallstreet.presentation.home.HomeScreen
+import com.wallstreet.presentation.trading_plan.TradingPlanScreen
+import com.wallstreet.presentation.trade_detail.TradeDetailScreen
+import com.wallstreet.presentation.import_trades.ImportTradesScreen
+import com.wallstreet.presentation.home.HomeLinks
+import com.wallstreet.presentation.history.TradeHistoryScreen
+import com.wallstreet.presentation.analytics.PendingAnalyticsTab
+import com.wallstreet.presentation.analytics.AnalyticsTab
 import com.wallstreet.presentation.log_trade.LogTradeScreen
 import com.wallstreet.presentation.profile.ProfileScreen
 import com.wallstreet.presentation.profile.screens.DeleteAccountScreen
@@ -88,6 +95,18 @@ fun HomeNavigation(onLogout: () -> Unit, modifier: Modifier = Modifier) {
                         AppRoute.Home.JournalDetailRoute.serializer()
                     )
                     subclass(
+                        AppRoute.Home.EditTradeRoute::class,
+                        AppRoute.Home.EditTradeRoute.serializer()
+                    )
+                    subclass(
+                        AppRoute.Home.TradingPlanRoute::class,
+                        AppRoute.Home.TradingPlanRoute.serializer()
+                    )
+                    subclass(
+                        AppRoute.Home.ImportTradesRoute::class,
+                        AppRoute.Home.ImportTradesRoute.serializer()
+                    )
+                    subclass(
                         AppRoute.Home.StrategyDetailRoute::class,
                         AppRoute.Home.StrategyDetailRoute.serializer()
                     )
@@ -104,6 +123,10 @@ fun HomeNavigation(onLogout: () -> Unit, modifier: Modifier = Modifier) {
         },
         AppRoute.Home.DashboardRoute
     )
+
+    val goBack: () -> Unit = {
+        if (homeBackStack.size > 1) homeBackStack.removeLastOrNull()
+    }
 
     val openLogTradeRequested by PendingDeepLink.openLogTrade.collectAsState()
     LaunchedEffect(openLogTradeRequested) {
@@ -176,13 +199,48 @@ fun HomeNavigation(onLogout: () -> Unit, modifier: Modifier = Modifier) {
                     // ---- Bottom nav tabs ----
 
                     entry<AppRoute.Home.DashboardRoute> {
-                        HomeScreen()
+                        HomeScreen(
+                            links = HomeLinks(
+                                onOpenTrade = { homeBackStack.add(AppRoute.Home.JournalDetailRoute(it)) },
+                                onSeeAllTrades = { homeBackStack.add(AppRoute.Home.TradeHistoryRoute) },
+                                onSeeMistakes = {
+                                    PendingAnalyticsTab.request(AnalyticsTab.MISTAKES)
+                                    slideFromRight.value = true
+                                    homeBackStack.add(AppRoute.Home.AnalyticsRoute)
+                                },
+                                onEditPlan = { homeBackStack.add(AppRoute.Home.TradingPlanRoute) },
+                            )
+                        )
                     }
                     entry<AppRoute.Home.AnalyticsRoute> {
-                        AnalyticsScreen()
+                        AnalyticsScreen(
+                            onEditPlan = { homeBackStack.add(AppRoute.Home.TradingPlanRoute) }
+                        )
                     }
                     entry<AppRoute.Home.TradeHistoryRoute> {
-                        Text("Trade History")
+                        TradeHistoryScreen(
+                            onBack = goBack,
+                            onOpenTrade = { homeBackStack.add(AppRoute.Home.JournalDetailRoute(it)) },
+                            onImport = { homeBackStack.add(AppRoute.Home.ImportTradesRoute) }
+                        )
+                    }
+                    entry<AppRoute.Home.TradingPlanRoute> {
+                        TradingPlanScreen(onBack = goBack)
+                    }
+                    entry<AppRoute.Home.ImportTradesRoute> {
+                        ImportTradesScreen(
+                            onBack = goBack,
+                            onDone = {
+                                // The list may already be underneath; never stack it twice.
+                                homeBackStack.remove(AppRoute.Home.ImportTradesRoute)
+                                if (homeBackStack.last() != AppRoute.Home.TradeHistoryRoute) {
+                                    homeBackStack.add(AppRoute.Home.TradeHistoryRoute)
+                                }
+                            }
+                        )
+                    }
+                    entry<AppRoute.Home.EditTradeRoute> { key ->
+                        LogTradeScreen(onNavigateBack = goBack, editTradeId = key.tradeId)
                     }
                     entry<AppRoute.Home.StrategiesRoute> {
                         Text("Strategies")
@@ -193,7 +251,10 @@ fun HomeNavigation(onLogout: () -> Unit, modifier: Modifier = Modifier) {
                     entry<AppRoute.Home.ProfileRoute> {
                         ProfileScreen(
                             onLogout = onLogout,
-                            onDeleteAccount = { homeBackStack.add(AppRoute.Home.DeleteAccountRoute) }
+                            onDeleteAccount = { homeBackStack.add(AppRoute.Home.DeleteAccountRoute) },
+                            onEditPlan = { homeBackStack.add(AppRoute.Home.TradingPlanRoute) },
+                            onImportTrades = { homeBackStack.add(AppRoute.Home.ImportTradesRoute) },
+                            onSeeAllTrades = { homeBackStack.add(AppRoute.Home.TradeHistoryRoute) }
                         )
                     }
                     entry<AppRoute.Home.CalendarRoute> {
@@ -225,7 +286,11 @@ fun HomeNavigation(onLogout: () -> Unit, modifier: Modifier = Modifier) {
                         Text("Mistake Analysis")
                     }
                     entry<AppRoute.Home.JournalDetailRoute> { key ->
-                        Text("Journal: ${key.tradeId}")
+                        TradeDetailScreen(
+                            tradeId = key.tradeId,
+                            onBack = goBack,
+                            onEdit = { homeBackStack.add(AppRoute.Home.EditTradeRoute(key.tradeId)) }
+                        )
                     }
                     entry<AppRoute.Home.StrategyDetailRoute> { key ->
                         StrategyDetailsScreen(

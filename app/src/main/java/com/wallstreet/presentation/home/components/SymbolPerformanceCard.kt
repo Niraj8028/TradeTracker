@@ -68,7 +68,7 @@ fun SymbolPerformanceCard(
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
-                    text = "Top ${symbols.size} by P&L",
+                    text = "Your best and your worst",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -147,7 +147,7 @@ private fun SymbolRow(stat: SymbolStat, rank: Int, maxAbsPnl: Double) {
                         }
                     }
                     Text(
-                        text = "${stat.tradeCount} trades · WR ${"%.0f".format(stat.winRate)}%",
+                        text = "${stat.tradeCount} ${if (stat.tradeCount == 1) "trade" else "trades"} · WR ${"%.0f".format(stat.winRate)}%",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 11.sp,

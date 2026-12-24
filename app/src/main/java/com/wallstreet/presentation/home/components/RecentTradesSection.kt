@@ -38,6 +38,9 @@ import androidx.compose.ui.unit.sp
 import com.wallstreet.domain.model.RecentTradeItem
 import com.wallstreet.domain.model.TradeType
 import com.wallstreet.core.util.formatPnl
+import java.util.Locale
+import com.wallstreet.core.util.hapticClickable
+import com.wallstreet.core.util.HapticStyle
 import com.wallstreet.ui.theme.DangerRed
 import com.wallstreet.ui.theme.LocalCurrencySymbol
 import com.wallstreet.ui.theme.PrimaryBlue
@@ -52,7 +55,8 @@ import java.time.format.DateTimeFormatter
 fun RecentTradesSection(
     trades: List<RecentTradeItem>,
     onViewAll: () -> Unit,
-    onDeleteTrade: (String) -> Unit = {}
+    onDeleteTrade: (String) -> Unit = {},
+    onOpenTrade: (String) -> Unit = {}
 ) {
     val grouped = remember(trades) {
         val today = LocalDate.now()
@@ -108,7 +112,7 @@ fun RecentTradesSection(
             )
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 dayTrades.forEach { trade ->
-                    TradeRow(trade = trade, onDelete = onDeleteTrade)
+                    TradeRow(trade = trade, onClick = { onOpenTrade(trade.id) }, onDelete = onDeleteTrade)
                 }
             }
         }
@@ -117,7 +121,7 @@ fun RecentTradesSection(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TradeRow(trade: RecentTradeItem, onDelete: (String) -> Unit) {
+fun TradeRow(trade: RecentTradeItem, onClick: () -> Unit, onDelete: (String) -> Unit) {
     var showConfirmDialog by remember { mutableStateOf(false) }
 
     val dismissState = rememberSwipeToDismissBoxState(
@@ -172,9 +176,13 @@ private fun TradeRow(trade: RecentTradeItem, onDelete: (String) -> Unit) {
         }
     ) {
         val pnl = trade.profitLoss
-        val isPnlPositive = pnl >= 0
-        val pnlColor = if (isPnlPositive) SuccessGreen else DangerRed
-        val pnlText = pnl.formatPnl(LocalCurrencySymbol.current)
+        val pnlColor = when {
+            trade.isOpen -> PrimaryBlue
+            pnl > 0 -> SuccessGreen
+            pnl < 0 -> DangerRed
+            else -> MaterialTheme.colorScheme.onSurface
+        }
+        val pnlText = if (trade.isOpen) "Open" else pnl.formatPnl(LocalCurrencySymbol.current)
 
         val shape = RoundedCornerShape(12.dp)
         Row(
@@ -183,6 +191,7 @@ private fun TradeRow(trade: RecentTradeItem, onDelete: (String) -> Unit) {
                 .clip(shape)
                 .background(MaterialTheme.colorScheme.surfaceVariant)
                 .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f), shape)
+                .hapticClickable(HapticStyle.Light) { onClick() }
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
@@ -226,7 +235,8 @@ private fun TradeRow(trade: RecentTradeItem, onDelete: (String) -> Unit) {
                         TradeBadge(tradeType = trade.tradeType)
                     }
                     Text(
-                        text = "${trade.quanity.toInt()} qty  •  ${"%.2f".format(trade.entryPrice)} → ${"%.2f".format(trade.exitPrice ?: 0.0)}",
+                        text = "${plainNumber(trade.quanity)} qty  •  ${plainNumber(trade.entryPrice)}" +
+                            (trade.exitPrice?.let { " → ${plainNumber(it)}" } ?: ""),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -235,17 +245,31 @@ private fun TradeRow(trade: RecentTradeItem, onDelete: (String) -> Unit) {
                 }
             }
 
-            Text(
-                text = pnlText,
-                style = MaterialTheme.typography.labelLarge,
-                color = pnlColor,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    text = pnlText,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = pnlColor,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                trade.rMultiple?.let { r ->
+                    Text(
+                        text = "${if (r >= 0) "+" else ""}${String.format(Locale.US, "%.1f", r)}R",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                }
+            }
         }
     }
 }
+
+/** Every decimal that was typed, and no more: 0.05 lots, 1.08455, 2900. */
+private fun plainNumber(value: Double): String =
+    java.math.BigDecimal.valueOf(value).stripTrailingZeros().toPlainString()
 
 @Composable
 private fun TradeBadge(tradeType: TradeType) {

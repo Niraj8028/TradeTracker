@@ -78,7 +78,12 @@ fun EquityCurveChart(
     }
 
     val reducedPoints = remember(equityCurveData, selectedPeriod) {
-        reduceEquityPoints(equityCurveData.points, 9)
+        val points = equityCurveData.points
+        // One trading day is a single point, which draws no line at all: start it from zero.
+        val drawable = if (points.size == 1) {
+            listOf(EquityPoint(points[0].date - 86_400_000L, 0.0)) + points
+        } else points
+        reduceEquityPoints(drawable, 9)
     }
 
     val modelProducer = remember { CartesianChartModelProducer() }

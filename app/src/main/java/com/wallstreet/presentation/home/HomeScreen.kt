@@ -26,14 +26,26 @@ import com.wallstreet.presentation.home.components.EquityCurveChart
 import com.wallstreet.presentation.home.components.HeatMapCard
 import com.wallstreet.presentation.home.components.RecentTradesSection
 import com.wallstreet.presentation.home.components.StatsRow
+import com.wallstreet.presentation.home.components.TodayCard
 import com.wallstreet.presentation.home.components.MainPnLCard
 import com.wallstreet.presentation.home.components.SymbolPerformanceCard
 import com.wallstreet.presentation.home.components.TopMistakesCard
 import org.koin.androidx.compose.koinViewModel
 
 
+/** Where the cards on the Journal screen lead. */
+data class HomeLinks(
+    val onOpenTrade: (String) -> Unit = {},
+    val onSeeAllTrades: () -> Unit = {},
+    val onSeeMistakes: () -> Unit = {},
+    val onEditPlan: () -> Unit = {},
+)
+
 @Composable
-fun HomeScreen(viewModel: HomeViewModel = koinViewModel()) {
+fun HomeScreen(
+    links: HomeLinks = HomeLinks(),
+    viewModel: HomeViewModel = koinViewModel()
+) {
     val uiState by viewModel.homeUiState.collectAsState()
     val selectedPeriod by viewModel.selectedPeriod.collectAsState()
     val scrollState = rememberScrollState()
@@ -49,7 +61,8 @@ fun HomeScreen(viewModel: HomeViewModel = koinViewModel()) {
             scrollState,
             selectedPeriod = selectedPeriod,
             onPeriodSelected = viewModel::onPeriodSelected,
-            onDeleteTrade = viewModel::deleteTrade
+            onDeleteTrade = viewModel::deleteTrade,
+            links = links
         )
     }
 }
@@ -60,11 +73,18 @@ fun HomeContent(
     scrollState: ScrollState,
     onPeriodSelected: (TimePeriod) -> Unit,
     selectedPeriod: TimePeriod,
-    onDeleteTrade: (String) -> Unit = {}
+    onDeleteTrade: (String) -> Unit = {},
+    links: HomeLinks = HomeLinks()
 ) {
     when (uiState) {
         is HomeUiState.Error -> {
-            Text("ErrorView ${uiState.error}", style = MaterialTheme.typography.bodyMedium)
+            Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+                Text(
+                    text = "We couldn't load your journal. Close the app and open it again.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
         }
 
         HomeUiState.Loading -> {
@@ -72,7 +92,7 @@ fun HomeContent(
         }
 
         is HomeUiState.Success -> {
-            SuccessView(uiState, scrollState, selectedPeriod, onPeriodSelected = onPeriodSelected, onDeleteTrade = onDeleteTrade)
+            SuccessView(uiState, scrollState, selectedPeriod, onPeriodSelected = onPeriodSelected, onDeleteTrade = onDeleteTrade, links = links)
         }
     }
 }
@@ -93,7 +113,8 @@ fun SuccessView(
     scrollState: ScrollState,
     selectedPeriod: TimePeriod,
     onPeriodSelected: (TimePeriod) -> Unit,
-    onDeleteTrade: (String) -> Unit = {}
+    onDeleteTrade: (String) -> Unit = {},
+    links: HomeLinks = HomeLinks()
 ) {
     Column(
         modifier = Modifier
@@ -110,18 +131,20 @@ fun SuccessView(
             onPeriodSelected = onPeriodSelected
         )
         StatsRow(stats = uiState.stats)
+        TodayCard(today = uiState.today, plan = uiState.plan, onEditPlan = links.onEditPlan)
         EquityCurveChart(
             equityCurveData = uiState.equityCurveData,
             selectedPeriod = selectedPeriod,
             modifier = Modifier.padding(horizontal = 16.dp)
         )
         HeatMapCard(heatMapData = uiState.heatMapData)
-        TopMistakesCard(data = uiState.mistakesAnalysisData)
+        TopMistakesCard(data = uiState.mistakesAnalysisData, onViewAll = links.onSeeMistakes)
         SymbolPerformanceCard(symbols = uiState.symbolPerformance)
         RecentTradesSection(
             trades = uiState.recentTrades,
-            onViewAll = { /*TODO*/ },
-            onDeleteTrade = onDeleteTrade
+            onViewAll = links.onSeeAllTrades,
+            onDeleteTrade = onDeleteTrade,
+            onOpenTrade = links.onOpenTrade
         )
     }
 }

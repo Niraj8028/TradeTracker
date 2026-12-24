@@ -5,7 +5,10 @@ import androidx.lifecycle.viewModelScope
 import com.wallstreet.data.sync.SyncScheduler
 import com.wallstreet.domain.model.TimePeriod
 import com.wallstreet.domain.repository.AuthRepository
+import com.wallstreet.domain.analytics.TodayStatus
 import com.wallstreet.domain.repository.TradeRepository
+import com.wallstreet.domain.repository.TradingPlanRepository
+import java.time.LocalDate
 import com.wallstreet.domain.usecase.home.ComputeHeatMapDataUsecase
 import com.wallstreet.domain.usecase.home.GetEquityCurveDataUsecase
 import com.wallstreet.domain.usecase.home.GetHomeStateUsecase
@@ -38,7 +41,8 @@ class HomeViewModel(
     private val symbolPerformanceUsecase: GetSymbolPerformanceUsecase,
     private val authRepository: AuthRepository,
     private val syncScheduler: SyncScheduler,
-    private val tradeRepository: TradeRepository
+    private val tradeRepository: TradeRepository,
+    private val tradingPlanRepository: TradingPlanRepository
 ) : ViewModel() {
 
     init {
@@ -46,6 +50,7 @@ class HomeViewModel(
             syncScheduler.scheduleSync(userId)
             viewModelScope.launch {
                 tradeRepository.seedFromFirestore(userId)
+                tradingPlanRepository.restorePlanIfMissing(userId)
             }
         }
     }
@@ -59,8 +64,9 @@ class HomeViewModel(
             val heatmapPeriod = if (period == TimePeriod.ONE_WEEK) TimePeriod.ONE_MONTH else period
             combine(
                 getTradesUsecase(userId, period),
-                getTradesUsecase(userId, heatmapPeriod)
-            ) { trades, heatmapTrades ->
+                getTradesUsecase(userId, heatmapPeriod),
+                tradingPlanRepository.observePlan(userId)
+            ) { trades, heatmapTrades, plan ->
                 HomeUiState.Success(
                     stats = getHomeStateUsecase(trades),
                     recentTrades = getRecentTradeData(heatmapTrades),
@@ -68,7 +74,9 @@ class HomeViewModel(
                     selectedPeriod = period,
                     equityCurveData = equityCurveDataUsecase(trades),
                     mistakesAnalysisData = mistakesAnalysisUsecase(trades),
-                    symbolPerformance = symbolPerformanceUsecase(trades)
+                    symbolPerformance = symbolPerformanceUsecase(trades),
+                    plan = plan,
+                    today = TodayStatus.of(trades, plan, LocalDate.now())
                 ) as HomeUiState
             }
                 .flowOn(Dispatchers.Default)

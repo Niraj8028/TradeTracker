@@ -62,6 +62,15 @@ sealed interface AppRoute : NavKey {
         data class JournalDetailRoute(val tradeId: String) : NavKey
 
         @Serializable
+        data class EditTradeRoute(val tradeId: String) : NavKey
+
+        @Serializable
+        data object TradingPlanRoute : NavKey
+
+        @Serializable
+        data object ImportTradesRoute : NavKey
+
+        @Serializable
         data class StrategyDetailRoute(val strategyId: String) : NavKey
 
         @Serializable

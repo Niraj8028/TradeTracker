@@ -37,7 +37,10 @@ import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.PersonRemove
 import androidx.compose.material.icons.filled.PrivacyTip
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.UploadFile
 import com.wallstreet.core.constants.AppLinks
 import com.wallstreet.core.preferences.CurrencyPreferences
 import com.wallstreet.core.preferences.ThemePreferences
@@ -61,6 +64,9 @@ fun ProfileScreen(
     onLogout: () -> Unit,
     viewModel: ProfileViewModel = koinViewModel(),
     onDeleteAccount: () -> Unit,
+    onEditPlan: () -> Unit = {},
+    onImportTrades: () -> Unit = {},
+    onSeeAllTrades: () -> Unit = {},
 ) {
     val user = viewModel.user
     val isLoggedOut by viewModel.isLoggedOut.collectAsStateWithLifecycle()
@@ -178,6 +184,38 @@ fun ProfileScreen(
                 label = "Currency",
                 sublabel = "${LocalCurrencySymbol.current} · $currentCurrencyCode",
                 onClick = { showCurrencySheet = true }
+            )
+        }
+
+        // ── Journal ──────────────────────────────────────────────────
+        ProfileSection(label = "JOURNAL") {
+            ProfileMenuItem(
+                icon = Icons.Filled.Speed,
+                label = "Trading Limits",
+                sublabel = "Daily loss, trades per day and risk per trade",
+                onClick = onEditPlan
+            )
+            HorizontalDivider(
+                modifier = Modifier.padding(start = 56.dp),
+                color = MaterialTheme.colorScheme.outline.copy(0.4f),
+                thickness = 0.5.dp
+            )
+            ProfileMenuItem(
+                icon = Icons.Filled.UploadFile,
+                label = "Import Trades",
+                sublabel = "From your broker's CSV file",
+                onClick = onImportTrades
+            )
+            HorizontalDivider(
+                modifier = Modifier.padding(start = 56.dp),
+                color = MaterialTheme.colorScheme.outline.copy(0.4f),
+                thickness = 0.5.dp
+            )
+            ProfileMenuItem(
+                icon = Icons.Filled.History,
+                label = "All Trades",
+                sublabel = "Search, sort and export your journal",
+                onClick = onSeeAllTrades
             )
         }
 

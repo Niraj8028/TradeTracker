@@ -13,6 +13,11 @@ import com.wallstreet.presentation.strategy.StrategyViewModel
 import com.wallstreet.presentation.strategy.detail.StrategyDetailViewModel
 import org.koin.androidx.viewmodel.dsl.viewModel
 import org.koin.androidx.viewmodel.dsl.viewModelOf
+import com.wallstreet.presentation.history.TradeHistoryViewModel
+import com.wallstreet.presentation.import_trades.ImportTradesViewModel
+import com.wallstreet.presentation.trade_detail.TradeDetailViewModel
+import com.wallstreet.presentation.trading_plan.TradingPlanViewModel
+import org.koin.android.ext.koin.androidContext
 import org.koin.dsl.module
 
 val viewModelModule = module {
@@ -26,6 +31,10 @@ val viewModelModule = module {
     viewModelOf(::EmailVerifyViewModel)
     viewModelOf(::StrategyViewModel)
     viewModelOf(::AnalyticsViewModel)
+    viewModelOf(::TradeHistoryViewModel)
+    viewModelOf(::TradingPlanViewModel)
+    viewModel { ImportTradesViewModel(androidContext(), get(), get()) }
+    viewModel { (tradeId: String) -> TradeDetailViewModel(tradeId, get(), get()) }
     viewModel { (strategyId: String) ->
         StrategyDetailViewModel(
             strategyId = strategyId,
