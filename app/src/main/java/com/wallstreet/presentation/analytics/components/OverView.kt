@@ -17,6 +17,7 @@ fun OverView(
     allTrades: List<Trade>,
     deep: DeepAnalysis,
     insights: List<Insight> = emptyList(),
+    onOpenTrade: (String) -> Unit = {},
 ) {
     AnalysisPage {
         OverviewKpiStrip(stats = overviewStats)
@@ -28,11 +29,12 @@ fun OverView(
         )
         if (deep.metrics.hasTrades) {
             KeyNumbersCard(m = deep.metrics, previous = deep.previous)
+            EdgeCard(edge = deep.edge)
             DistributionCard(bins = deep.distribution)
         }
         LongShortCard(summary = summary)
         DayWisePerformance(dayPerformance)
         MonthlyCard(timing = deep.timing)
-        Calendar(allTrades = allTrades)
+        Calendar(allTrades = allTrades, onOpenTrade = onOpenTrade)
     }
 }

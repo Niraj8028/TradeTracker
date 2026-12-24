@@ -88,6 +88,7 @@ class AnalysisStressTest {
                 assertFinite(review, "review($size, $span)")
                 ReviewShareText.of(review, "", "₹", showMoney = true)
             }
+            assertFinite(ConditionFit.of(trades), "conditions($size)")
             assertFinite(TodayStatus.of(trades, plan, today), "today($size)")
         }
     }

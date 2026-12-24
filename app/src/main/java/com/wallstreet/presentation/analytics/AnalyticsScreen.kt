@@ -35,6 +35,7 @@ import org.koin.androidx.compose.koinViewModel
 @Composable
 fun AnalyticsScreen(
     onEditPlan: () -> Unit = {},
+    onOpenTrade: (String) -> Unit = {},
     viewModel: AnalyticsViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -73,6 +74,7 @@ fun AnalyticsScreen(
                     onFilterSelect = { option -> viewModel.onSelectFilter(option.toTimePeriod()) },
                     onTabSelect = viewModel::onTabSelect,
                     onEditPlan = onEditPlan,
+                    onOpenTrade = onOpenTrade,
                 )
             }
         }
@@ -86,6 +88,7 @@ private fun AnalyticsContent(
     onFilterSelect: (FilterOption) -> Unit,
     onTabSelect: (Int) -> Unit,
     onEditPlan: () -> Unit,
+    onOpenTrade: (String) -> Unit,
 ) {
     val pagerState = rememberPagerState(initialPage = state.selectedTabIndex) { tabList.size }
 
@@ -132,6 +135,7 @@ private fun AnalyticsContent(
                     allTrades = state.allTrades,
                     deep = state.deep,
                     insights = topInsights,
+                    onOpenTrade = onOpenTrade,
                 )
 
                 AnalyticsTab.RISK -> RiskTab(

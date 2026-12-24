@@ -230,7 +230,8 @@ fun HomeNavigation(onLogout: () -> Unit, modifier: Modifier = Modifier) {
                     }
                     entry<AppRoute.Home.AnalyticsRoute> {
                         AnalyticsScreen(
-                            onEditPlan = { homeBackStack.add(AppRoute.Home.TradingPlanRoute) }
+                            onEditPlan = { homeBackStack.add(AppRoute.Home.TradingPlanRoute) },
+                            onOpenTrade = { homeBackStack.add(AppRoute.Home.JournalDetailRoute(it)) }
                         )
                     }
                     entry<AppRoute.Home.TradeHistoryRoute> {

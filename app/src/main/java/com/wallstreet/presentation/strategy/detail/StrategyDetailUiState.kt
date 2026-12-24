@@ -1,5 +1,8 @@
 package com.wallstreet.presentation.strategy.detail
 
+import com.wallstreet.domain.analytics.ConditionFit
+import com.wallstreet.domain.analytics.EdgeCheck
+import com.wallstreet.domain.analytics.RMultipleAnalysis
 import com.wallstreet.domain.model.DayPerformance
 import com.wallstreet.domain.model.EquityCurveData
 import com.wallstreet.domain.model.HeatMapData
@@ -34,5 +37,9 @@ sealed interface StrategyDetailUiState {
         val winStreak: Int,
         val trendPerformance: TrendPerformanceData,
         val insights: List<Insight> = emptyList(),
+        val closedTrades: Int = 0,
+        val edge: EdgeCheck? = null,
+        val risk: RMultipleAnalysis? = null,
+        val conditions: ConditionFit = ConditionFit(emptyList(), emptyList()),
     ) : StrategyDetailUiState
 }

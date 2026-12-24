@@ -47,7 +47,7 @@ fun RiskTab(deep: DeepAnalysis, insights: List<Insight>) {
 }
 
 @Composable
-private fun RMultipleCard(risk: RMultipleAnalysis?, closedTrades: Int) {
+internal fun RMultipleCard(risk: RMultipleAnalysis?, closedTrades: Int) {
     val help = "R is the amount you planned to lose if your stop was hit. Making +2R means you earned twice what you " +
         "risked; -1R is a normal, planned loss. Judging trades in R shows whether you are paid for the risk, whatever " +
         "the position size was."

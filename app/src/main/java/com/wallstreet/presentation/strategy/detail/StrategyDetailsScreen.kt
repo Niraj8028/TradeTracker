@@ -37,6 +37,9 @@ import com.wallstreet.presentation.analytics.components.LongShortCard
 import com.wallstreet.presentation.analytics.components.TrendPerformanceCard
 import com.wallstreet.presentation.home.components.EquityCurveChart
 import com.wallstreet.presentation.home.components.PeriodSelector
+import com.wallstreet.presentation.analytics.components.ConditionFitCard
+import com.wallstreet.presentation.analytics.components.EdgeCard
+import com.wallstreet.presentation.analytics.components.RMultipleCard
 import com.wallstreet.presentation.home.components.SymbolPerformanceCard
 import com.wallstreet.presentation.components.InsightsCard
 import com.wallstreet.presentation.home.components.TopMistakesCard
@@ -168,11 +171,14 @@ private fun StrategyDetailSuccess(
             insights = state.insights,
             icon = Icons.Outlined.TrackChanges,
         )
+        EdgeCard(edge = state.edge, title = "Can you trust this strategy?")
+        ConditionFitCard(fit = state.conditions, closedTrades = state.closedTrades)
         EquityCurveChart(
             equityCurveData = state.equityCurveData,
             selectedPeriod = selectedPeriod,
             modifier = Modifier.padding(horizontal = 4.dp)
         )
+        if (state.risk != null) RMultipleCard(risk = state.risk, closedTrades = state.closedTrades)
         LongShortCard(summary = state.tradeSummary)
         SymbolPerformanceCard(symbols = state.symbolPerformance)
         DayWisePerformance(dayPerformance = state.dayPerformance)

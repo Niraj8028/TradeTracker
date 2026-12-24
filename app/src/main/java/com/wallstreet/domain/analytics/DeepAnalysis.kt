@@ -23,6 +23,7 @@ data class DeepAnalysis(
     val symbols: List<GroupStat>,
     val levers: List<WhatIfOutcome>,
     val projection: FutureProjection?,
+    val edge: EdgeCheck?,
     val plan: PlanAdherence?,
 ) {
     companion object {
@@ -60,6 +61,7 @@ class BuildDeepAnalysisUseCase {
                 .sortedByDescending { it.netPnl },
             levers = WhatIfSimulator.bestLevers(current),
             projection = FutureProjection.of(current),
+            edge = EdgeCheck.of(current),
             plan = PlanAdherence.of(current, plan),
         )
     }

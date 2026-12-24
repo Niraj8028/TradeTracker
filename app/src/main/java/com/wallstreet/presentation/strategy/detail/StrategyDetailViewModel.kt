@@ -2,6 +2,9 @@ package com.wallstreet.presentation.strategy.detail
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.wallstreet.domain.analytics.ConditionFit
+import com.wallstreet.domain.analytics.EdgeCheck
+import com.wallstreet.domain.analytics.RMultipleAnalysis
 import com.wallstreet.domain.model.TimePeriod
 import com.wallstreet.domain.repository.AuthRepository
 import com.wallstreet.domain.usecase.analytics.GetDayPerformanceUseCase
@@ -99,7 +102,11 @@ class StrategyDetailViewModel(
                     maxDrawdown = maxDrawdown,
                     winStreak = winStreak,
                     trendPerformance = getTrendPerformanceUseCase(strategyTrades),
-                    insights = insightsResult.insightsByStrategyId[strategyId].orEmpty()
+                    insights = insightsResult.insightsByStrategyId[strategyId].orEmpty(),
+                    closedTrades = strategyTrades.count { it.profitLoss != null },
+                    edge = EdgeCheck.of(strategyTrades),
+                    risk = RMultipleAnalysis.of(strategyTrades),
+                    conditions = ConditionFit.of(strategyTrades)
                 )
             }
         }
