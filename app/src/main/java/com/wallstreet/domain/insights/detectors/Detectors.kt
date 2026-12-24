@@ -27,6 +27,18 @@ val analyticsDetectors: List<InsightDetector> = listOf(
     RewardRiskDetector,
     DrawdownRiskDetector,
     LossStreakDetector,
+    // Habits: what happens after a loss, late in the day, off plan, past the stop
+    AfterLossDetector,
+    SizeAfterLossDetector,
+    OvertradingDetector,
+    BrokenPlanDetector,
+    EmotionDetector,
+    HoldingLosersDetector,
+    StopOverrunDetector,
+    MissingStopDetector,
+    FeeDragDetector,
+    SymbolLeakDetector,
+    WorstHourDetector,
 )
 
 /** The strategy detectors run over a [com.wallstreet.domain.model.insights.StrategyInsightContext]. */

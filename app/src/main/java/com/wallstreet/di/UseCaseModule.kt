@@ -23,6 +23,7 @@ import com.wallstreet.domain.usecase.strategy.StrategyStatsCalculator
 import com.wallstreet.domain.usecase.strategy.UpdateStrategyUseCase
 import com.wallstreet.domain.usecase.trade.AddTradeUseCase
 import com.wallstreet.domain.usecase.trade.GetTradesUseCase
+import com.wallstreet.domain.analytics.BuildDeepAnalysisUseCase
 import org.koin.dsl.module
 
 val useCaseModule = module {
@@ -54,6 +55,7 @@ val useCaseModule = module {
     factory { GetTradeSummaryUseCase(get()) }
     factory { GetOverviewStatsUseCase(get()) }
     factory { GetTrendPerformanceUseCase(get()) }
+    factory { BuildDeepAnalysisUseCase() }
     factory { CompleteOnboardingUseCase(get(), get(), get()) }
     factory { JournalingStreakUseCase() }
     factory { SubmitFeedbackUseCase(get()) }

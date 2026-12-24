@@ -14,6 +14,8 @@ object AppConstants {
         "No Setup",
         "SL Trailed",
         "Small SL",
+        "Overtrading",
+        "Averaged Down",
     )
 
 

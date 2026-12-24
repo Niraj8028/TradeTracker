@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.wallstreet.core.preferences.CurrencyPreferences
 import com.wallstreet.core.result.Result
 import com.wallstreet.domain.analytics.AnalyticsManager
+import com.wallstreet.domain.analytics.BuildDeepAnalysisUseCase
+import com.wallstreet.domain.analytics.DeepAnalysis
 import com.wallstreet.domain.insights.InsightEngine
 import com.wallstreet.domain.model.DayPerformance
 import com.wallstreet.domain.model.MistakesAnalysisData
@@ -18,6 +20,7 @@ import com.wallstreet.domain.model.insights.Insight
 import com.wallstreet.domain.model.insights.InsightCategory
 import com.wallstreet.domain.model.insights.MistakeComparison
 import com.wallstreet.domain.repository.AuthRepository
+import com.wallstreet.domain.repository.TradingPlanRepository
 import com.wallstreet.domain.repository.UserRepository
 import com.wallstreet.domain.usecase.analytics.GetDayPerformanceUseCase
 import com.wallstreet.domain.usecase.analytics.GetOverviewStatsUseCase
@@ -60,6 +63,8 @@ class AnalyticsViewModel(
     private val insightEngine: InsightEngine,
     private val currencyPreferences: CurrencyPreferences,
     private val analyticsManager: AnalyticsManager,
+    private val tradingPlanRepository: TradingPlanRepository,
+    private val buildDeepAnalysis: BuildDeepAnalysisUseCase,
     private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
 
@@ -79,6 +84,8 @@ class AnalyticsViewModel(
         val mistakesAnalysis: MistakesAnalysisData,
         val insightsByCategory: Map<InsightCategory, List<Insight>>,
         val mistakeComparisons: List<MistakeComparison>,
+        val deep: DeepAnalysis,
+        val periodTrades: List<Trade>,
     )
 
     private fun personalizationFlow(userId: String): Flow<Personalization> = flow {
@@ -94,7 +101,8 @@ class AnalyticsViewModel(
             getTradesUseCase(userId, filter).distinctUntilChanged(),
             getTradesUseCase(userId, TimePeriod.ALL).distinctUntilChanged(),
             personalizationFlow(userId),
-        ) { windowTrades, allTrades, personal ->
+            tradingPlanRepository.observePlan(userId),
+        ) { windowTrades, allTrades, personal, plan ->
             val ctx = buildInsightContext(allTrades, filter, personal.roles, personal.symbol)
             val insights = insightEngine.run(ctx).byCategory
             AnalyticsData(
@@ -108,6 +116,8 @@ class AnalyticsViewModel(
                 mistakesAnalysis = getMistakesAnalysisUsecase(windowTrades),
                 insightsByCategory = insights,
                 mistakeComparisons = ctx.mistakeComparisons,
+                deep = buildDeepAnalysis(allTrades, filter, plan),
+                periodTrades = windowTrades,
             )
         }
     }.flowOn(computeDispatcher)
@@ -128,6 +138,8 @@ class AnalyticsViewModel(
                 mistakesAnalysis = data.mistakesAnalysis,
                 insightsByCategory = data.insightsByCategory,
                 mistakeComparisons = data.mistakeComparisons,
+                deep = data.deep,
+                periodTrades = data.periodTrades,
             ) as AnalyticsUiState
         }
             .onStart { emit(AnalyticsUiState.Loading) }

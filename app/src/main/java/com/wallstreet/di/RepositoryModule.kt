@@ -11,7 +11,10 @@ import com.wallstreet.domain.repository.AuthRepository
 import com.wallstreet.domain.repository.FeedbackRepository
 import com.wallstreet.domain.repository.TradeRepository
 import com.wallstreet.domain.repository.StrategyRepository
+import com.wallstreet.data.repository.TradingPlanRepositoryImpl
+import com.wallstreet.domain.repository.TradingPlanRepository
 import com.wallstreet.domain.repository.UserRepository
+import org.koin.android.ext.koin.androidContext
 import org.koin.dsl.module
 
 val repositoryModule = module {
@@ -26,6 +29,7 @@ val repositoryModule = module {
         )
     }
     single<AnalyticsRepository> { AnalyticsRepositoryImp() }
+    single<TradingPlanRepository> { TradingPlanRepositoryImpl(androidContext(), get()) }
     single<UserRepository> { UserRepositoryImpl(get()) }
     single<FeedbackRepository> { FeedbackRepositoryImpl(get()) }
 }

@@ -27,6 +27,11 @@ object InsightThresholds {
     const val REDUCE_FRACTION = 0.34          // ≥ 1/3 fewer occurrences ⇒ "reducing"
     const val CONCENTRATION_PCT = 50.0
     const val OVERALL_RATE_MOVE_PP = 10.0
+    const val SIZE_UP_RATIO = 1.3             // position after a loss vs the usual position
+    const val EARLY_TRADES = 3                // trades of the day before "late" begins
+    const val HOLD_LOSERS_RATIO = 1.5         // loser holding time vs winner holding time
+    const val STOP_COVERAGE_FLOOR = 50.0      // % of trades with a stop logged
+    const val FEE_SHARE_PCT = 20.0            // fees as % of gross profit
     const val STRATEGY_SCALE_PF = 1.5
     const val STRATEGY_STEADY_PF = 1.2
     const val STRATEGY_STEADY_DD_FRACTION = 0.4

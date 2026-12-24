@@ -1,5 +1,6 @@
 package com.wallstreet.presentation.analytics
 
+import com.wallstreet.domain.analytics.DeepAnalysis
 import com.wallstreet.domain.model.DayPerformance
 import com.wallstreet.domain.model.MistakesAnalysisData
 import com.wallstreet.domain.model.OverviewStats
@@ -27,5 +28,8 @@ sealed class AnalyticsUiState {
         val mistakesAnalysis: MistakesAnalysisData,
         val insightsByCategory: Map<InsightCategory, List<Insight>> = emptyMap(),
         val mistakeComparisons: List<MistakeComparison> = emptyList(),
+        val deep: DeepAnalysis = DeepAnalysis.EMPTY,
+        /** Trades of the selected period only; the what-if tab replays these. */
+        val periodTrades: List<Trade> = emptyList(),
     ) : AnalyticsUiState()
 }

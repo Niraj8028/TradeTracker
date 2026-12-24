@@ -23,17 +23,30 @@ import com.wallstreet.presentation.analytics.components.FilterTab
 import com.wallstreet.presentation.analytics.components.MistakesTab
 import com.wallstreet.presentation.analytics.components.OverView
 import com.wallstreet.presentation.analytics.components.TabItem
+import com.wallstreet.presentation.analytics.components.WhatIfTab
+import com.wallstreet.presentation.analytics.components.TimingTab
+import com.wallstreet.presentation.analytics.components.SymbolsTab
+import com.wallstreet.presentation.analytics.components.RiskTab
+import com.wallstreet.presentation.analytics.components.BehaviourTab
+import androidx.compose.runtime.remember
 import com.wallstreet.presentation.analytics.components.TrendTab
 import org.koin.androidx.compose.koinViewModel
 
 @Composable
-fun AnalyticsScreen(viewModel: AnalyticsViewModel = koinViewModel()) {
+fun AnalyticsScreen(
+    onEditPlan: () -> Unit = {},
+    viewModel: AnalyticsViewModel = koinViewModel(),
+) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val tabList = listOf(
-        TabItem("Overview"),
-        TabItem("Mistakes"),
-        TabItem("Trend"),
-    )
+    val tabList = remember { AnalyticsTab.entries.map { TabItem(it.title) } }
+
+    val requestedTab by PendingAnalyticsTab.tab.collectAsStateWithLifecycle()
+    LaunchedEffect(requestedTab) {
+        requestedTab?.let {
+            viewModel.onTabSelect(it.ordinal)
+            PendingAnalyticsTab.consume()
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -58,7 +71,8 @@ fun AnalyticsScreen(viewModel: AnalyticsViewModel = koinViewModel()) {
                     state = state,
                     tabList = tabList,
                     onFilterSelect = { option -> viewModel.onSelectFilter(option.toTimePeriod()) },
-                    onTabSelect = viewModel::onTabSelect
+                    onTabSelect = viewModel::onTabSelect,
+                    onEditPlan = onEditPlan,
                 )
             }
         }
@@ -70,7 +84,8 @@ private fun AnalyticsContent(
     state: AnalyticsUiState.Success,
     tabList: List<TabItem>,
     onFilterSelect: (FilterOption) -> Unit,
-    onTabSelect: (Int) -> Unit
+    onTabSelect: (Int) -> Unit,
+    onEditPlan: () -> Unit,
 ) {
     val pagerState = rememberPagerState(initialPage = state.selectedTabIndex) { tabList.size }
 
@@ -101,37 +116,63 @@ private fun AnalyticsContent(
         )
 
         val byCategory = state.insightsByCategory
-        val overviewInsights = (
-            byCategory[InsightCategory.DIRECTION].orEmpty() +
-                byCategory[InsightCategory.TIMING].orEmpty() +
-                byCategory[InsightCategory.RISK].orEmpty() +
-                byCategory[InsightCategory.DISCIPLINE].orEmpty()
-            ).sortedByDescending { it.priority }
+        val topInsights = remember(byCategory) {
+            byCategory.values.flatten().sortedByDescending { it.priority }.take(OVERVIEW_INSIGHTS)
+        }
 
         HorizontalPager(
             state = pagerState,
             modifier = Modifier.weight(1f)
         ) { page ->
-            when (page) {
-                0 -> OverView(
+            when (AnalyticsTab.entries[page]) {
+                AnalyticsTab.OVERVIEW -> OverView(
                     summary = state.tradeSummary,
                     overviewStats = state.overviewStats,
                     dayPerformance = state.dayPerformance,
-                    recentTrades = state.recentTrades,
                     allTrades = state.allTrades,
-                    insights = overviewInsights,
+                    deep = state.deep,
+                    insights = topInsights,
                 )
-                1 -> MistakesTab(
+
+                AnalyticsTab.RISK -> RiskTab(
+                    deep = state.deep,
+                    insights = byCategory[InsightCategory.RISK].orEmpty(),
+                )
+
+                AnalyticsTab.BEHAVIOUR -> BehaviourTab(
+                    behaviour = state.deep.behaviour,
+                    plan = state.deep.plan,
+                    insights = byCategory[InsightCategory.DISCIPLINE].orEmpty(),
+                    onEditPlan = onEditPlan,
+                )
+
+                AnalyticsTab.MISTAKES -> MistakesTab(
                     data = state.mistakesAnalysis,
                     insights = byCategory[InsightCategory.MISTAKES].orEmpty(),
                     comparisons = state.mistakeComparisons,
                     currencySymbol = LocalCurrencySymbol.current,
                 )
-                2 -> TrendTab(
+
+                AnalyticsTab.TIMING -> TimingTab(
+                    timing = state.deep.timing,
+                    insights = byCategory[InsightCategory.TIMING].orEmpty(),
+                )
+
+                AnalyticsTab.SYMBOLS -> SymbolsTab(symbols = state.deep.symbols)
+
+                AnalyticsTab.TREND -> TrendTab(
                     data = state.trendPerformance,
                     insights = byCategory[InsightCategory.TREND].orEmpty(),
+                )
+
+                AnalyticsTab.WHAT_IF -> WhatIfTab(
+                    trades = state.periodTrades,
+                    levers = state.deep.levers,
                 )
             }
         }
     }
 }
+
+/** The Overview shows only the most important few; each tab carries the rest of its own. */
+private const val OVERVIEW_INSIGHTS = 4

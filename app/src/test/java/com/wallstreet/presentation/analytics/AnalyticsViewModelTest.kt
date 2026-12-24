@@ -5,6 +5,9 @@ import com.wallstreet.core.preferences.CurrencyPreferences
 import com.wallstreet.core.result.Result
 import com.wallstreet.data.repository.AnalyticsRepositoryImp
 import com.wallstreet.domain.analytics.AnalyticsManager
+import com.wallstreet.domain.analytics.BuildDeepAnalysisUseCase
+import com.wallstreet.domain.model.TradingPlan
+import com.wallstreet.domain.repository.TradingPlanRepository
 import com.wallstreet.domain.insights.InsightEngine
 import com.wallstreet.domain.insights.InsightResult
 import com.wallstreet.domain.model.TimePeriod
@@ -48,6 +51,9 @@ class AnalyticsViewModelTest {
     private val insightEngine = mockk<InsightEngine>()
     private val currencyPreferences = mockk<CurrencyPreferences>()
     private val analyticsManager = mockk<AnalyticsManager>(relaxed = true)
+    private val tradingPlanRepository = mockk<TradingPlanRepository> {
+        every { observePlan(any()) } returns flowOf(TradingPlan())
+    }
 
     private val sampleInsight = Insight(
         id = "mistake.costliest",
@@ -71,6 +77,8 @@ class AnalyticsViewModelTest {
         insightEngine = insightEngine,
         currencyPreferences = currencyPreferences,
         analyticsManager = analyticsManager,
+        tradingPlanRepository = tradingPlanRepository,
+        buildDeepAnalysis = BuildDeepAnalysisUseCase(),
         computeDispatcher = mainDispatcherRule.dispatcher,
     )
 

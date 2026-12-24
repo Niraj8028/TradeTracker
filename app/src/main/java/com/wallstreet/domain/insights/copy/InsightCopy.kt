@@ -64,6 +64,28 @@ object InsightCopy {
             "Your worst drawdown this period was {dd}. Cut size after two losses in a row.",
         "discipline.lossStreak" to
             "You're {n} losing trades in a row. Step away and reset before the next one.",
+        "discipline.afterLoss" to
+            "Right after a loss you win {winRate}, against {overall} overall. Those {count} trades add up to {pnl}. Take a break before the next entry.",
+        "discipline.sizeAfterLoss" to
+            "After a loss your position is usually {ratio} your normal size. Keep the size fixed until the next winning day.",
+        "discipline.overtrading" to
+            "Your first {n} trades of the day made {early}. The ones after that made {late}. Try stopping at {n}.",
+        "discipline.brokePlan" to
+            "Trades that broke your plan average {broke}. Trades that kept it average {kept}. The plan is working, so keep to it.",
+        "discipline.emotion" to
+            "Feeling {emotion} has gone badly: {count} trades, {pnl}. When you notice it, wait for the next setup.",
+        "discipline.holdingLosers" to
+            "You hold losing trades {ratio} as long as winning ones. Close a trade when the reason for it is gone.",
+        "risk.stopOverrun" to
+            "{count} trades lost clearly more than the stop you planned. The extra damage was {cost}. Place the stop with the order.",
+        "risk.missingStop" to
+            "{missing} of your trades have no stop loss logged. Add it when you log a trade to see your results in R.",
+        "risk.fees" to
+            "Fees took {fees}, or {share} of everything your winners made. Fewer, better trades would keep more of it.",
+        "risk.symbolLeak" to
+            "{symbol} is costing you: {pnl} over {count} trades at a {winRate} win rate. Drop it or trade it smaller.",
+        "timing.worstHour" to
+            "Entries around {hour} have cost you {pnl} over {count} trades. Sit that hour out for a week and compare.",
     )
 
     // Short, plain coaching lines per canonical mistake tag.
@@ -75,6 +97,8 @@ object InsightCopy {
         "No Stop Loss" to "With no stop the loss has no floor. Decide your exit before you enter.",
         "No Setup" to "You're entering without an edge. Only take trades that match a rule in your playbook.",
         "SL Trailed" to "You trailed your stop too tight and got shaken out early. Give the trade room while still protecting profit.",
+        "Overtrading" to "You kept trading past your best setups. Set a maximum number of trades before the day starts.",
+        "Averaged Down" to "Adding to a loser makes one bad idea bigger. Take the stop, then look for a fresh entry.",
         "Small SL" to "Your stop was tighter than the setup's normal noise. Set it to the structure, then size the position to your risk.",
     )
 
