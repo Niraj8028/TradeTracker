@@ -42,11 +42,14 @@ No Detekt / ktlint / Spotless is configured — `lintDebug` is the only static c
 `presentation` → `domain` → `data`, plus `core` (cross-cutting) and `di` / `navigation`.
 
 - **`domain/`** — pure Kotlin. `model/` data classes, `repository/` interfaces, `usecase/`
-  classes. No Android / Firebase imports.
+  classes, `analytics/` (every calculation behind the Analytics tabs, reviews and limits),
+  `insights/` (detectors + copy) and `csv/` (export and broker import). No Android / Firebase
+  imports.
 - **`data/`** — `repository/` implementations of the domain interfaces, `local/` (Room), `remote/`
   + `store/` (Firestore), `mapper/` (DTO ⇄ Entity ⇄ domain), `sync/` (WorkManager), `analytics/`.
 - **`presentation/`** — one package per feature (`home`, `auth`, `analytics`, `strategy`,
-  `log_trade`, `onboarding`, `profile`), each with a `*Screen` composable, `*ViewModel`,
+  `log_trade`, `trade_detail`, `history`, `import_trades`, `trading_plan`, `review`,
+  `onboarding`, `profile`), each with a `*Screen` composable, `*ViewModel`,
   `*UiState`, and a `components/` subpackage.
 - **`core/`** — `result/` (see below), `preferences/` (DataStore wrappers), `util/`, `logging/`,
   `splash/`, `constants/`.
@@ -55,7 +58,7 @@ No Detekt / ktlint / Spotless is configured — `lintDebug` is the only static c
 
 Modules live in `di/` and are registered in the `TradeTrack` `Application` class:
 `appModule`, `firebaseModule`, `databaseModule`, `repositoryModule`, `useCaseModule`,
-`viewModelModule`.
+`insightsModule`, `viewModelModule`.
 
 - Repositories & singletons: `single<Interface> { Impl(get(), …) }`.
 - Use cases: `factory { SomeUseCase(get()) }`.
@@ -122,10 +125,39 @@ Room is the source of truth for the trade list; Firestore is the sync target.
    (real-time, no Room) — used where live remote data is needed (e.g. `MainActivity`). Don't
    confuse the two paths.
 
+5. **Edit:** `updateTrade` marks the row `PENDING` again. After an upload the row only becomes
+   `SYNCED` if it hasn't been edited meanwhile (`updateSyncStatusIfUnchanged` compares
+   `updatedAt`), so an edit made during a sync is never lost.
+
 Mappers in `data/mapper` convert `TradeDto` (Firestore) ⇄ `TradeEntity` (Room) ⇄ `Trade`
 (domain) with `toDto()` / `toEntity()` / `toDomain()`. Room schema changes require a new
-`Migration` in `AppDatabase` (currently `version = 2`, `MIGRATION_1_2`) — added to the builder in
-`databaseModule`.
+`Migration` in `AppDatabase` (currently `version = 3`, `MIGRATION_1_2`, `MIGRATION_2_3`) — added
+to the builder in `databaseModule`.
+
+Trading limits (`TradingPlanRepository`) and written reviews (`ReviewNotesRepository`) are small
+and per user: DataStore on the phone is the source of truth, with a copy in the `users/{uid}`
+document (`tradingPlan`, `reviews`) that is restored on a new phone. Screenshots stay on the phone
+(`ScreenshotStore`).
+
+### Trade numbers (one definition each)
+
+- `profitLoss` is **net of fees**: `move × quantity × multiplier − fees` (`TradeCalculator.netPnl`).
+  `null` means the trade is still open.
+- Win = `profitLoss > 0`. Open and breakeven trades are never wins or losses. Use `TradeMath`
+  rather than counting again.
+- `R` = net P&L ÷ (|entry − stop| × quantity × multiplier); only when the stop is on the losing
+  side of the entry.
+- Format money with `formatPnl` (signed) / `formatMoney` / `formatAxisMoney` and
+  `LocalCurrencySymbol`; never hard-code a symbol.
+
+### Analysis
+
+`BuildDeepAnalysisUseCase` takes the full history and a period and returns one `DeepAnalysis`
+that all Analytics tabs share, so they always agree. Each part is a small object with an `of(...)`
+factory in `domain/analytics`. A `null` result means "not enough data": show an `UnlockHint`, not a
+zero. Anything ranked or claimed as a pattern has a minimum sample (see the `MIN_…` constants).
+`PeriodReview` (weekly / monthly review) only describes what happened, because a week is too small
+a sample for patterns.
 
 ### Auth & launch routing
 
@@ -155,11 +187,15 @@ Sign-In (`play-services-auth`). Logout paths flow back up through `AppNavigation
 
 ## Testing
 
-There is effectively **no test suite yet** — only the generated `ExampleUnitTest` /
-`ExampleInstrumentedTest` under the stale `com.example.myapplication` package. New tests go under
-`com.wallstreet`. Available deps: JUnit4, `androidx.test` + Espresso, `compose-ui-test-junit4`.
-No MockK / Turbine / Robolectric — add via `libs.versions.toml` if needed. The pure use-case
-functions in `domain/usecase` are the easiest high-value targets for JVM unit tests.
+JVM unit tests live in `app/src/test/java/com/wallstreet`: calculations, insight detectors, CSV,
+the trade form and the main ViewModels. JUnit4, MockK, Turbine and coroutines-test are available.
+
+- `testutil/`: `TradeFixtures` (simple trades), `SessionFixtures` (trades with clock times, stops
+  and prices), `MainDispatcherRule`, and in-memory `Fake…Repository` classes. Prefer the fakes to
+  mocks for repositories.
+- `AnalysisStressTest` runs random journals through every analysis and fails on a crash, NaN or
+  totals that disagree. Extend it when you add an analysis.
+- Tests must not depend on the time zone or on today being a weekday.
 
 ## Conventions
 

@@ -153,11 +153,11 @@ class ReviewViewModel(
         }
     }
 
-    private companion object {
-        const val AUTOSAVE_MS = 700L
+    companion object {
         const val MAX_LENGTH = 600
         const val MAX_FOCUS = 160
-        const val LOOK_BACK = 26
-        const val MAX_PAST = 5
+        private const val AUTOSAVE_MS = 700L
+        private const val LOOK_BACK = 26
+        private const val MAX_PAST = 5
     }
 }

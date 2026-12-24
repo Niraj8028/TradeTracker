@@ -107,4 +107,13 @@ class RiskAnalysisTest {
         assertEquals(0.5, PnlDistribution.niceStep(0.31), 1e-9)
         assertEquals(10_000.0, PnlDistribution.niceStep(7_200.0), 1e-9)
     }
+
+    @Test
+    fun `one loss among many wins still gets its own loss bar`() {
+        val trades = List(100) { com.wallstreet.testutil.TradeFixtures.trade(pnl = 50.0 + it) } +
+            com.wallstreet.testutil.TradeFixtures.trade(pnl = -30.0)
+        val bins = PnlDistribution.of(trades)
+        assertEquals(1, bins.filter { it.isLoss }.sumOf { it.count })
+        assertEquals(100, bins.filterNot { it.isLoss }.sumOf { it.count })
+    }
 }

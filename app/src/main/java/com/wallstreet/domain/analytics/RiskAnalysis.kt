@@ -178,8 +178,10 @@ object PnlDistribution {
         if (high - low <= 0.0) return emptyList()
 
         val width = niceStep((high - low) / TARGET_BINS)
-        val first = floor(low / width).toInt()
-        val last = maxOf(ceil(high / width).toInt() - 1, first)
+        // A rare loss among many wins still gets a loss bar (and the other way round): it must
+        // never be counted on the wrong side of zero.
+        val first = minOf(floor(low / width).toInt(), if (sorted.first() < 0.0) -1 else 0)
+        val last = maxOf(ceil(high / width).toInt() - 1, if (sorted.last() >= 0.0) 0 else -1)
         val counts = pnls.groupingBy { floor(it / width).toInt().coerceIn(first, last) }.eachCount()
         return (first..last).map { i -> PnlBin(i * width, (i + 1) * width, counts[i] ?: 0) }
     }

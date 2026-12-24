@@ -35,6 +35,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -378,25 +379,65 @@ private fun TradeLine(label: String, trade: Trade, onOpen: (String) -> Unit) {
 @Composable
 private fun WriteCard(state: ReviewUiState, viewModel: ReviewViewModel) {
     val word = state.review.period.span.word
+    val key = state.review.period.key
+    val wentWell = rememberNoteText(key, state.notes.wentWell)
+    val toChange = rememberNoteText(key, state.notes.toChange)
+    val focus = rememberNoteText(key, state.notes.focus)
+
     AnalysisCard(title = "Write it down", subtitle = "Saved as you type") {
-        NoteField("What went well?", state.notes.wentWell, viewModel::onWentWell)
-        NoteField("What would you do differently?", state.notes.toChange, viewModel::onToChange)
-        NoteField("One thing to focus on next $word", state.notes.focus, viewModel::onFocus, minLines = 1)
+        NoteField("What went well?", wentWell, ReviewViewModel.MAX_LENGTH, viewModel::onWentWell)
+        NoteField("What would you do differently?", toChange, ReviewViewModel.MAX_LENGTH, viewModel::onToChange)
+        NoteField("One thing to focus on next $word", focus, ReviewViewModel.MAX_FOCUS, viewModel::onFocus, minLines = 1)
         val ideas = state.review.points.mapNotNull { it.suggestedFocus }.distinct()
-        if (ideas.isNotEmpty() && state.notes.focus.isBlank()) {
+        if (ideas.isNotEmpty() && focus.text.isBlank()) {
             Text("Or pick one", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            ideas.forEach { idea -> Choice(idea, selected = false) { viewModel.onFocus(idea) } }
+            ideas.forEach { idea ->
+                Choice(idea, selected = false) {
+                    focus.type(idea)
+                    viewModel.onFocus(idea)
+                }
+            }
         }
     }
 }
 
+/**
+ * What a text field shows. The saved copy comes back through several flows, a moment after each
+ * keystroke; feeding that straight into the field makes the cursor jump while typing fast.
+ */
+private class NoteText(initial: String) {
+    var text by mutableStateOf(initial)
+        private set
+    private var touched = false
+
+    fun type(value: String) {
+        touched = true
+        text = value
+    }
+
+    /** Text that arrives late, such as reviews restored from the account. */
+    fun load(value: String) {
+        if (!touched) text = value
+    }
+}
+
 @Composable
-private fun NoteField(label: String, value: String, onChange: (String) -> Unit, minLines: Int = 2) {
+private fun rememberNoteText(periodKey: String, saved: String): NoteText {
+    val note = remember(periodKey) { NoteText(saved) }
+    LaunchedEffect(note, saved) { note.load(saved) }
+    return note
+}
+
+@Composable
+private fun NoteField(label: String, note: NoteText, maxLength: Int, onChange: (String) -> Unit, minLines: Int = 2) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
         OutlinedTextField(
-            value = value,
-            onValueChange = onChange,
+            value = note.text,
+            onValueChange = {
+                note.type(it.take(maxLength))
+                onChange(note.text)
+            },
             minLines = minLines,
             maxLines = 6,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
