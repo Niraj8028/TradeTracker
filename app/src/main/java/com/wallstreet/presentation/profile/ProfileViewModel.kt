@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.wallstreet.core.preferences.CurrencyPreferences
 import com.wallstreet.core.result.Result
+import com.wallstreet.core.storage.ScreenshotStore
 import com.wallstreet.domain.model.User
 import com.wallstreet.domain.repository.ReviewNotesRepository
 import com.wallstreet.domain.repository.TradeRepository
@@ -17,6 +18,7 @@ import com.wallstreet.presentation.profile.screens.DeleteUiState.Error
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 class ProfileViewModel(
@@ -28,6 +30,7 @@ class ProfileViewModel(
     private val userRepository: UserRepository,
     private val tradingPlanRepository: TradingPlanRepository,
     private val reviewNotesRepository: ReviewNotesRepository,
+    private val screenshotStore: ScreenshotStore,
 ) : ViewModel() {
 
     val user: User? = getCurrentUserUseCase()
@@ -89,8 +92,11 @@ class ProfileViewModel(
 
     fun deleteAccount() = viewModelScope.launch {
         _deleteState.value = DeleteUiState.Loading
+        // Read first: once the trades are gone, nothing says which screenshots belonged to them.
+        val screenshots = user?.id?.let { tradeRepository.getAllTrades(it).first() }.orEmpty().mapNotNull { it.imageUrl }
         when (val result: Result<Boolean> = deleteAccountUseCase()) {
             is Result.Success -> {
+                screenshots.forEach { screenshotStore.discard(it) }
                 user?.id?.let {
                     tradeRepository.clearLocalData(it)
                     tradingPlanRepository.clearLocalData(it)
