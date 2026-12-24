@@ -91,8 +91,8 @@ class AnalyticsViewModel(
     private val analyticsData: Flow<AnalyticsData> = _selectedFilter.flatMapLatest { filter ->
         val userId = authRepository.getCurrentUser()?.id ?: return@flatMapLatest emptyFlow()
         combine(
-            getTradesUseCase(userId, filter, 500).distinctUntilChanged(),
-            getTradesUseCase(userId, TimePeriod.ALL, 5000).distinctUntilChanged(),
+            getTradesUseCase(userId, filter).distinctUntilChanged(),
+            getTradesUseCase(userId, TimePeriod.ALL).distinctUntilChanged(),
             personalizationFlow(userId),
         ) { windowTrades, allTrades, personal ->
             val ctx = buildInsightContext(allTrades, filter, personal.roles, personal.symbol)

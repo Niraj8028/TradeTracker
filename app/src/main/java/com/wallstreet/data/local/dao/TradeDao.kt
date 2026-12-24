@@ -37,6 +37,28 @@ interface TradeDao {
     @Query("UPDATE trades SET syncStatus = :status, lastSyncAttempt = :timestamp, syncError = :error WHERE id = :id")
     suspend fun updateSyncStatus(id: String, status: SyncStatus, timestamp: Long, error: String?)
 
+    @Query("SELECT * FROM trades WHERE id = :tradeId")
+    fun observeTrade(tradeId: String): Flow<TradeEntity?>
+
+    @Query("SELECT * FROM trades WHERE id = :tradeId")
+    suspend fun getTrade(tradeId: String): TradeEntity?
+
+    /**
+     * Records an upload result only if the row hasn't been edited since it was read, so an edit
+     * made while its previous version was uploading stays PENDING instead of being lost.
+     */
+    @Query(
+        "UPDATE trades SET syncStatus = :status, lastSyncAttempt = :timestamp, syncError = :error " +
+            "WHERE id = :id AND updatedAt IS :updatedAt"
+    )
+    suspend fun updateSyncStatusIfUnchanged(
+        id: String,
+        updatedAt: Long?,
+        status: SyncStatus,
+        timestamp: Long,
+        error: String?,
+    )
+
     @Query("DELETE FROM trades WHERE id = :tradeId")
     suspend fun deleteTradeById(tradeId: String)
 

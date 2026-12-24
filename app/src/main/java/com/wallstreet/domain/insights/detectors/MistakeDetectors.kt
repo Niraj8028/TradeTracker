@@ -21,7 +21,7 @@ internal object CostliestMistakeDetector : InsightDetector {
         val worst = ctx.current.mistakes.topMistakes
             .filter { it.count >= T.MIN_SAMPLE_MISTAKE && it.totalPnlImpact < 0 }
             .minByOrNull { it.totalPnlImpact } ?: return emptyList()
-        val severity = if (abs(worst.totalPnlImpact) >= 2 * T.IMPACT_SCALE) CRITICAL else WARNING
+        val severity = if (abs(worst.totalPnlImpact) >= 2 * ctx.impactScale) CRITICAL else WARNING
         return listOf(
             insight(
                 id = id, category = MISTAKES, severity = severity, title = worst.name,
@@ -33,7 +33,7 @@ internal object CostliestMistakeDetector : InsightDetector {
                     "tradeWord" to tradeWord(worst.count),
                     "advice" to InsightCopy.advice(worst.name),
                 ),
-                impact = worst.totalPnlImpact, sample = worst.count,
+                impact = worst.totalPnlImpact, scale = ctx.impactScale, sample = worst.count,
             )
         )
     }
@@ -59,7 +59,7 @@ internal object OverallMistakeRateDetector : InsightDetector {
                     "rate" to percent(ctx.overallMistakeRate * 100.0),
                     "prev" to percent(prev * 100.0),
                 ),
-                impact = 0.0, sample = ctx.current.closedCount, deltaBoost = T.DELTA_BOOST,
+                impact = 0.0, scale = ctx.impactScale, sample = ctx.current.closedCount, deltaBoost = T.DELTA_BOOST,
             )
         )
     }
@@ -84,7 +84,7 @@ internal object RepeatingMistakeDetector : InsightDetector {
                         "mistake" to c.name, "count" to c.count.toString(),
                         "prev" to c.prevCount.toString(), "advice" to InsightCopy.advice(c.name),
                     ),
-                    impact = c.totalImpact, sample = c.count, deltaBoost = T.DELTA_BOOST,
+                    impact = c.totalImpact, scale = ctx.impactScale, sample = c.count, deltaBoost = T.DELTA_BOOST,
                 )
             }
     }
@@ -109,7 +109,7 @@ internal object ReducingMistakeDetector : InsightDetector {
                         "mistake" to c.name, "prev" to c.prevCount.toString(),
                         "count" to c.count.toString(),
                     ),
-                    impact = c.prevImpact - c.totalImpact, sample = c.prevCount,
+                    impact = c.prevImpact - c.totalImpact, scale = ctx.impactScale, sample = c.prevCount,
                     deltaBoost = T.DELTA_BOOST,
                 )
             }
@@ -129,7 +129,7 @@ internal object ClearedMistakeDetector : InsightDetector {
                     id = "$id:${c.name}", category = MISTAKES, severity = POSITIVE, title = c.name,
                     templateKey = "mistake.cleared",
                     args = mapOf("mistake" to c.name, "prev" to c.prevCount.toString()),
-                    impact = c.prevImpact, sample = c.prevCount,
+                    impact = c.prevImpact, scale = ctx.impactScale, sample = c.prevCount,
                 )
             }
     }
@@ -153,7 +153,7 @@ internal object NewMistakeDetector : InsightDetector {
                         "impact" to money(c.totalImpact, ctx.currencySymbol),
                         "advice" to InsightCopy.advice(c.name),
                     ),
-                    impact = c.totalImpact, sample = c.count, deltaBoost = T.DELTA_BOOST,
+                    impact = c.totalImpact, scale = ctx.impactScale, sample = c.count, deltaBoost = T.DELTA_BOOST,
                 )
             }
     }
@@ -180,7 +180,7 @@ internal object CleanVsTaggedEdgeDetector : InsightDetector {
                     "cleanWr" to percent(cleanWr), "taggedWr" to percent(taggedWr),
                     "gap" to gap.roundToInt().toString(),
                 ),
-                impact = 0.0, sample = clean.size,
+                impact = 0.0, scale = ctx.impactScale, sample = clean.size,
             )
         )
     }
@@ -202,7 +202,7 @@ internal object MistakeConcentrationDetector : InsightDetector {
                 severity = if (top.totalPnlImpact < 0) WARNING else INFO, title = top.name,
                 templateKey = "mistake.concentration",
                 args = mapOf("mistake" to top.name, "pct" to percent(share)),
-                impact = top.totalPnlImpact, sample = top.count,
+                impact = top.totalPnlImpact, scale = ctx.impactScale, sample = top.count,
             )
         )
     }
@@ -220,7 +220,7 @@ internal object DoNotEnterMistakeDetector : InsightDetector {
                     id = "$id:${s.name}", category = MISTAKES, severity = WARNING, title = s.name,
                     templateKey = "mistake.doNotEnter",
                     args = mapOf("mistake" to s.name, "winRate" to percent(s.winRate)),
-                    impact = s.totalPnlImpact, sample = s.count,
+                    impact = s.totalPnlImpact, scale = ctx.impactScale, sample = s.count,
                 )
             }
 }

@@ -2,6 +2,7 @@ package com.wallstreet.domain.usecase.strategy
 
 import com.wallstreet.core.util.TradeMath
 import com.wallstreet.domain.insights.InsightEngine
+import com.wallstreet.domain.insights.typicalImpactScale
 import com.wallstreet.domain.insights.copy.InsightThresholds
 import com.wallstreet.domain.model.Strategy
 import com.wallstreet.domain.model.TimePeriod
@@ -17,6 +18,7 @@ import com.wallstreet.domain.repository.TradeRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
+import com.wallstreet.domain.usecase.trade.GetTradesUseCase
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -32,7 +34,7 @@ data class StrategyInsightsResult(
 
 /**
  * Groups the user's trades by strategy, splits each into the current window and the equal
- * prior window, and runs the strategy detectors. Queries the trade repo directly (limit 1000)
+ * prior window, and runs the strategy detectors. Queries the trade repo directly
  * from the previous-window start so both windows come from one read.
  */
 class GetStrategyInsightsUseCase(
@@ -64,7 +66,7 @@ class GetStrategyInsightsUseCase(
 
         return combine(
             strategyRepository.getStrategies(),
-            tradeRepository.getRecentTrades(userId, prevStartMs, 1000),
+            tradeRepository.getRecentTrades(userId, prevStartMs, GetTradesUseCase.NO_LIMIT),
         ) { strategies, trades ->
             val byStrategy = trades.filter { !it.strategyId.isNullOrBlank() }.groupBy { it.strategyId }
 
@@ -82,7 +84,7 @@ class GetStrategyInsightsUseCase(
                 cur to prev
             }
 
-            val ctx = StrategyInsightContext(pairs, roles, currencySymbol, period)
+            val ctx = StrategyInsightContext(pairs, roles, currencySymbol, period, typicalImpactScale(trades))
             val result = insightEngine.runStrategy(ctx)
 
             val byId = result.all

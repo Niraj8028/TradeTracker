@@ -35,7 +35,7 @@ internal object ScaleUpStrategyDetector : StrategyInsightDetector {
                     "trades" to best.stats.totalTrades.toString(),
                     "pnl" to money(best.stats.totalPnl, ctx.currencySymbol),
                 ),
-                impact = best.stats.totalPnl, sample = best.stats.totalTrades,
+                impact = best.stats.totalPnl, scale = ctx.impactScale, sample = best.stats.totalTrades,
                 strategyId = best.strategy.id, verdict = StrategyVerdict.SCALE_UP,
             )
         )
@@ -53,7 +53,7 @@ internal object DropStrategyDetector : StrategyInsightDetector {
                     (it.profitFactor ?: Double.MAX_VALUE) < T.PROFIT_FACTOR_FLOOR
             }
             .map { s ->
-                val severity = if (abs(s.stats.totalPnl) >= 3 * T.IMPACT_SCALE) CRITICAL else WARNING
+                val severity = if (abs(s.stats.totalPnl) >= 3 * ctx.impactScale) CRITICAL else WARNING
                 insight(
                     id = "$id:${s.strategy.id}", category = STRATEGY, severity = severity,
                     title = s.strategy.name, templateKey = "strategy.drop",
@@ -63,7 +63,7 @@ internal object DropStrategyDetector : StrategyInsightDetector {
                         "trades" to s.stats.totalTrades.toString(),
                         "pf" to pf1(s.profitFactor),
                     ),
-                    impact = s.stats.totalPnl, sample = s.stats.totalTrades,
+                    impact = s.stats.totalPnl, scale = ctx.impactScale, sample = s.stats.totalTrades,
                     strategyId = s.strategy.id, verdict = StrategyVerdict.DROP,
                 )
             }
@@ -87,7 +87,7 @@ internal object DecliningStrategyDetector : StrategyInsightDetector {
                     "prevWr" to percent(prev.stats.winRate),
                     "curWr" to percent(cur.stats.winRate),
                 ),
-                impact = cur.stats.totalPnl, sample = cur.stats.totalTrades,
+                impact = cur.stats.totalPnl, scale = ctx.impactScale, sample = cur.stats.totalTrades,
                 deltaBoost = T.DELTA_BOOST,
                 strategyId = cur.strategy.id, verdict = StrategyVerdict.REVIEW,
             )
@@ -112,7 +112,7 @@ internal object ImprovingStrategyDetector : StrategyInsightDetector {
                     "curWr" to percent(cur.stats.winRate),
                     "pnl" to money(cur.stats.totalPnl, ctx.currencySymbol),
                 ),
-                impact = cur.stats.totalPnl, sample = cur.stats.totalTrades,
+                impact = cur.stats.totalPnl, scale = ctx.impactScale, sample = cur.stats.totalTrades,
                 deltaBoost = T.DELTA_BOOST,
                 strategyId = cur.strategy.id, verdict = StrategyVerdict.KEEP,
             )
@@ -134,7 +134,7 @@ internal object NeedsDataStrategyDetector : StrategyInsightDetector {
                         "strategy" to s.strategy.name,
                         "min" to T.MIN_SAMPLE_STRATEGY.toString(),
                     ),
-                    impact = 0.0, sample = s.stats.totalTrades,
+                    impact = 0.0, scale = ctx.impactScale, sample = s.stats.totalTrades,
                     strategyId = s.strategy.id, verdict = StrategyVerdict.NEEDS_MORE_DATA,
                 )
             }
@@ -160,7 +160,7 @@ internal object SteadyStrategyDetector : StrategyInsightDetector {
                         "dd" to money(s.maxDrawdown, ctx.currencySymbol),
                         "pnl" to money(s.stats.totalPnl, ctx.currencySymbol),
                     ),
-                    impact = s.stats.totalPnl, sample = s.stats.totalTrades,
+                    impact = s.stats.totalPnl, scale = ctx.impactScale, sample = s.stats.totalTrades,
                     strategyId = s.strategy.id, verdict = StrategyVerdict.KEEP,
                 )
             }

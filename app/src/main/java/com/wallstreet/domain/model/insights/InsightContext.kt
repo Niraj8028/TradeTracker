@@ -1,5 +1,6 @@
 package com.wallstreet.domain.model.insights
 
+import com.wallstreet.domain.insights.copy.InsightThresholds
 import com.wallstreet.domain.model.TimePeriod
 
 /**
@@ -15,6 +16,8 @@ data class InsightContext(
     val roles: List<String>,
     val currencySymbol: String,
     val period: TimePeriod,
+    /** Amount of money that is significant for this trader; scales every money threshold. */
+    val impactScale: Double = InsightThresholds.IMPACT_SCALE,
 )
 
 /** Input to the strategy detectors: each strategy's current window paired with its prior one. */
@@ -23,4 +26,5 @@ data class StrategyInsightContext(
     val roles: List<String>,
     val currencySymbol: String,
     val period: TimePeriod,
+    val impactScale: Double = InsightThresholds.IMPACT_SCALE,
 )

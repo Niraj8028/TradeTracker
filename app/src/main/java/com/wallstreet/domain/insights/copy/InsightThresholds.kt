@@ -32,6 +32,7 @@ object InsightThresholds {
     const val STRATEGY_STEADY_DD_FRACTION = 0.4
 
     // Priority scoring.
+    // Fallback only: normally derived from the trader's own results (BuildInsightContextUseCase).
     const val IMPACT_SCALE = 500.0            // currency units
     const val W_IMPACT = 0.50
     const val W_SEVERITY = 0.30

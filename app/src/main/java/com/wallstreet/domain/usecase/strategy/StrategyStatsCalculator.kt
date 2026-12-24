@@ -32,7 +32,8 @@ class StrategyStatsCalculator {
         val totalPnl = sorted.sumOf { it.profitLoss ?: 0.0 }
         val wins = sorted.filter { (it.profitLoss ?: 0.0) > 0 }
         val losses = sorted.filter { (it.profitLoss ?: 0.0) < 0 }
-        val winRate = wins.size.toDouble() / sorted.size * 100
+        val closedCount = sorted.count { it.profitLoss != null }
+        val winRate = if (closedCount == 0) 0.0 else wins.size.toDouble() / closedCount * 100
         val avgWin = if (wins.isEmpty()) 0.0 else wins.sumOf { it.profitLoss ?: 0.0 } / wins.size
         val avgLoss =
             if (losses.isEmpty()) 0.0 else losses.sumOf { -(it.profitLoss ?: 0.0) } / losses.size
@@ -56,7 +57,7 @@ class StrategyStatsCalculator {
             totalPnl = totalPnl,
             winRate = winRate,
             rrRatio = rrRatio,
-            avgProfitPerTrade = totalPnl / sorted.size,
+            avgProfitPerTrade = if (closedCount == 0) 0.0 else totalPnl / closedCount,
             period = period,
             sparkline = sparkline,
         )

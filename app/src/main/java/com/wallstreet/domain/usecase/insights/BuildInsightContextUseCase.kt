@@ -1,6 +1,5 @@
 package com.wallstreet.domain.usecase.insights
 
-import com.wallstreet.core.constants.AppConstants
 import com.wallstreet.core.util.TradeMath
 import com.wallstreet.domain.model.TimePeriod
 import com.wallstreet.domain.model.Trade
@@ -15,6 +14,7 @@ import com.wallstreet.domain.usecase.analytics.GetTrendPerformanceUseCase
 import com.wallstreet.domain.usecase.home.GetMistakesAnalysisUsecase
 import com.wallstreet.domain.usecase.home.GetSymbolPerformanceUsecase
 import com.wallstreet.domain.insights.copy.InsightThresholds
+import com.wallstreet.domain.insights.typicalImpactScale
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -69,7 +69,9 @@ class BuildInsightContextUseCase(
             }
         }
 
-        val comparisons = AppConstants.mistakes.mapNotNull { name ->
+        val tags = (current.mistakes.topMistakes + previous?.mistakes?.topMistakes.orEmpty())
+            .map { it.name }.distinct()
+        val comparisons = tags.mapNotNull { name ->
             val cur = current.mistakes.topMistakes.firstOrNull { it.name == name }
             val prv = previous?.mistakes?.topMistakes?.firstOrNull { it.name == name }
             if (cur == null && prv == null) return@mapNotNull null
@@ -92,6 +94,7 @@ class BuildInsightContextUseCase(
             roles = roles,
             currencySymbol = currencySymbol,
             period = period,
+            impactScale = typicalImpactScale(allTrades),
         )
     }
 

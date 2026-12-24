@@ -86,7 +86,10 @@ class ProfileViewModel(
     fun deleteAccount() = viewModelScope.launch {
         _deleteState.value = DeleteUiState.Loading
         when (val result: Result<Boolean> = deleteAccountUseCase()) {
-            is Result.Success -> _deleteState.value = DeleteUiState.Success
+            is Result.Success -> {
+                user?.id?.let { tradeRepository.clearLocalData(it) }
+                _deleteState.value = DeleteUiState.Success
+            }
             is Result.Error -> _deleteState.value = Error(result.message)
             Result.Loading -> _deleteState.value = DeleteUiState.Loading
         }

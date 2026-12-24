@@ -64,6 +64,7 @@ fun ProfileScreen(
 ) {
     val user = viewModel.user
     val isLoggedOut by viewModel.isLoggedOut.collectAsStateWithLifecycle()
+    val showUnsyncedWarning by viewModel.showUnsyncedWarning.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val view = LocalView.current
     val themePrefs = remember { ThemePreferences(context) }
@@ -345,6 +346,21 @@ fun ProfileScreen(
             viewModel.onSignOutClicked()
         },
         onDismiss = { showLogoutDialog = false }
+    )
+
+    ConfirmationDialog(
+        show = showUnsyncedWarning,
+        title = "Some trades aren't backed up",
+        message = "We couldn't upload your latest trades. If you log out now they will be lost. " +
+            "Connect to the internet and try again to keep them.",
+        confirmText = "Log out anyway",
+        isDestructive = true,
+        icon = rememberVectorPainter(Icons.AutoMirrored.Filled.Logout),
+        onConfirm = {
+            view.haptic(HapticStyle.Strong)
+            viewModel.confirmSignOutAnyway()
+        },
+        onDismiss = viewModel::dismissUnsyncedWarning
     )
 }
 

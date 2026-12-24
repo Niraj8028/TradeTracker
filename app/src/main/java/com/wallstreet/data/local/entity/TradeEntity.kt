@@ -29,5 +29,16 @@ data class TradeEntity(
     val syncStatus: SyncStatus = SyncStatus.PENDING,
     val lastSyncAttempt: Long? = null,
     val syncError: String? = null,
-    val trendDirection: TrendDirection? = null
+    val trendDirection: TrendDirection? = null,
+    // Added in schema v3. Nullable so MIGRATION_2_3 is plain ADD COLUMNs with no defaults to match.
+    val stopLoss: Double? = null,
+    val target: Double? = null,
+    val fees: Double? = null,
+    val multiplier: Double? = null,
+    val entryTime: Long? = null,
+    val exitTime: Long? = null,
+    val emotion: String? = null,
+    val followedPlan: Boolean? = null,
+    val rating: Int? = null,
+    val updatedAt: Long? = null,
 )

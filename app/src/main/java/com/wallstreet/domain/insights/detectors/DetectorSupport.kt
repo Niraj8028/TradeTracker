@@ -47,6 +47,7 @@ internal fun insight(
     impact: Double,
     sample: Int,
     deltaBoost: Double = 0.0,
+    scale: Double = InsightThresholds.IMPACT_SCALE,
     strategyId: String? = null,
     verdict: StrategyVerdict? = null,
 ): Insight = Insight(
@@ -55,7 +56,7 @@ internal fun insight(
     severity = severity,
     title = title,
     body = InsightCopy.render(templateKey, args),
-    priority = PriorityScore.of(impact, severity, sample, deltaBoost),
+    priority = PriorityScore.of(impact, severity, sample, deltaBoost, scale),
     strategyId = strategyId,
     verdict = verdict,
 )

@@ -25,6 +25,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.wallstreet.domain.model.HomeStats
+import com.wallstreet.core.util.formatPnl
+import com.wallstreet.ui.theme.LocalCurrencySymbol
 import com.wallstreet.ui.theme.DangerRed
 import com.wallstreet.ui.theme.PrimaryBlue
 import com.wallstreet.ui.theme.SuccessGreen
@@ -40,10 +42,8 @@ fun StrategyRiskRewardCard(
 ) {
     val isPnlPositive = stats.totalPnl >= 0
     val pnlColor = if (isPnlPositive) SuccessGreen else DangerRed
-    val pnlText = if (isPnlPositive)
-        "+$${"%.2f".format(stats.totalPnl)}"
-    else
-        "-$${"%.2f".format(-stats.totalPnl)}"
+    val currency = LocalCurrencySymbol.current
+    val pnlText = stats.totalPnl.formatPnl(currency)
 
     val shape = RoundedCornerShape(16.dp)
 
@@ -134,7 +134,7 @@ fun StrategyRiskRewardCard(
                 )
                 MetricTile(
                     label = "Avg Win",
-                    value = "+$${"%.0f".format(stats.avgProfit)}",
+                    value = stats.avgProfit.formatPnl(currency),
                     valueColor = SuccessGreen,
                     accentColor = SuccessGreen,
                     modifier = Modifier.weight(1f)
@@ -143,19 +143,20 @@ fun StrategyRiskRewardCard(
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 MetricTile(
                     label = "Avg Loss",
-                    value = "-$${"%.0f".format(stats.avgLoss)}",
+                    value = stats.avgLoss.formatPnl(currency),
                     valueColor = DangerRed,
                     accentColor = DangerRed,
                     modifier = Modifier.weight(1f)
                 )
                 val ddColor = when {
                     maxDrawdown == 0.0 -> SuccessGreen
-                    maxDrawdown < 500.0 -> WarningOrange
+                    // A dip smaller than the profit it bought is a caution, not an alarm.
+                    maxDrawdown < stats.totalPnl -> WarningOrange
                     else -> DangerRed
                 }
                 MetricTile(
                     label = "Max Drawdown",
-                    value = "-$${"%.0f".format(maxDrawdown)}",
+                    value = if (maxDrawdown == 0.0) "None" else (-maxDrawdown).formatPnl(currency),
                     valueColor = ddColor,
                     accentColor = ddColor,
                     modifier = Modifier.weight(1f)

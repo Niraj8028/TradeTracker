@@ -1,6 +1,7 @@
 package com.wallstreet.data.repository
 
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.userProfileChangeRequest
@@ -185,18 +186,55 @@ class AuthRepositoryImpl(
         awaitClose { auth.removeAuthStateListener(listener) }
     }
 
+    /**
+     * Removes everything the account owns, then the account itself. The login check comes first:
+     * Firebase refuses to delete an account whose sign-in is a few minutes old, and finding that
+     * out after the data is gone would leave an empty account behind.
+     */
     override suspend fun deleteAccount(): Result<Boolean> {
         return try {
             val currentUser = auth.currentUser ?: return Result.Error("User not logged in ")
 
-            firestore.collection(AppConstants.COLLECTION_USERS).document(currentUser.uid).delete()
-                .await()
+            // Both timestamps come from the server, so a wrong device clock can't break this.
+            val token = currentUser.getIdToken(true).await()
+            if (token.issuedAtTimestamp - token.authTimestamp > RECENT_LOGIN_SECONDS) {
+                return Result.Error(RECENT_LOGIN_MESSAGE)
+            }
+
+            val uid = currentUser.uid
+            // An unverified sign-up never got into the app, so it owns nothing (and the security
+            // rules may not even let it look).
+            if (currentUser.isEmailVerified) {
+                deleteOwnedDocuments(FirebaseService.Collections.TRADES, uid)
+                deleteOwnedDocuments(FirebaseService.Collections.STRATEGIES, uid)
+            }
+            firestore.collection(AppConstants.COLLECTION_USERS).document(uid).delete().await()
             currentUser.delete().await()
             Result.Success(true)
-
+        } catch (e: FirebaseAuthRecentLoginRequiredException) {
+            Result.Error(RECENT_LOGIN_MESSAGE, e)
         } catch (e: Exception) {
             Result.Error(e.friendlyMessage(), e)
-
         }
+    }
+
+    private suspend fun deleteOwnedDocuments(collection: String, userId: String) {
+        val documents = firestore.collection(collection)
+            .whereEqualTo("userId", userId)
+            .get()
+            .await()
+            .documents
+        documents.chunked(MAX_BATCH_WRITES).forEach { chunk ->
+            val batch = firestore.batch()
+            chunk.forEach { batch.delete(it.reference) }
+            batch.commit().await()
+        }
+    }
+
+    private companion object {
+        const val RECENT_LOGIN_SECONDS = 4 * 60L
+        const val MAX_BATCH_WRITES = 450
+        const val RECENT_LOGIN_MESSAGE =
+            "For your security, log out and sign in again, then delete your account within a few minutes. Nothing has been deleted yet."
     }
 }

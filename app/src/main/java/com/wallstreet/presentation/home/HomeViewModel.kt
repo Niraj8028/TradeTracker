@@ -58,8 +58,8 @@ class HomeViewModel(
                 ?: return@flatMapLatest flowOf(HomeUiState.Loading)
             val heatmapPeriod = if (period == TimePeriod.ONE_WEEK) TimePeriod.ONE_MONTH else period
             combine(
-                getTradesUsecase(userId, period, 500),
-                getTradesUsecase(userId, heatmapPeriod, 500)
+                getTradesUsecase(userId, period),
+                getTradesUsecase(userId, heatmapPeriod)
             ) { trades, heatmapTrades ->
                 HomeUiState.Success(
                     stats = getHomeStateUsecase(trades),

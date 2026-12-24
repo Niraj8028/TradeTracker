@@ -10,7 +10,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 class GetTradesUseCase(private val tradeRepository: TradeRepository) {
-    operator fun invoke(userId: String, period: TimePeriod, limit: Int): Flow<List<Trade>> {
+    operator fun invoke(userId: String, period: TimePeriod, limit: Int = NO_LIMIT): Flow<List<Trade>> {
         if (userId.isBlank()) return flowOf(emptyList())
         if (period == TimePeriod.ALL) {
             return tradeRepository.getAllTrades(userId)
@@ -23,6 +23,9 @@ class GetTradesUseCase(private val tradeRepository: TradeRepository) {
 
         return tradeRepository.getRecentTrades(userId, cutOfMillis, limit)
     }
+
+    companion object {
+        /** Statistics must see every trade: a cap would quietly drop the oldest ones. */
+        const val NO_LIMIT = Int.MAX_VALUE
+    }
 }
-
-

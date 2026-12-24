@@ -22,7 +22,9 @@ class GetMistakesAnalysisUsecase {
             )
         }
 
-        val mistakeStats = AppConstants.mistakes
+        // The built-in list first, then any tag that came in from an import or an older version.
+        val tags = (AppConstants.mistakes + closedTrades.flatMap { it.mistakes }).distinct()
+        val mistakeStats = tags
             .map { mistake -> buildStatFor(mistake, closedTrades) }
             .filter { it.count > 0 }
             .sortedByDescending { it.count }
@@ -33,7 +35,7 @@ class GetMistakesAnalysisUsecase {
         val totalMistakeTrades = closedTrades.count { it.mistakes.isNotEmpty() }
 
         val cleanTrades = closedTrades.filter { it.mistakes.isEmpty() }
-        val cleanWins = cleanTrades.count { (it.profitLoss ?: 0.0) >= 0.0 }
+        val cleanWins = cleanTrades.count { (it.profitLoss ?: 0.0) > 0.0 }
         val cleanTradeWinRate = if (cleanTrades.isEmpty()) 0.0
             else (cleanWins.toDouble() / cleanTrades.size) * 100.0
 
@@ -50,7 +52,7 @@ class GetMistakesAnalysisUsecase {
         val count = tagged.size
         val totalPnlImpact = tagged.sumOf { it.profitLoss ?: 0.0 }
         val avgPnlImpact = if (count == 0) 0.0 else totalPnlImpact / count
-        val wins = tagged.count { (it.profitLoss ?: 0.0) >= 0.0 }
+        val wins = tagged.count { (it.profitLoss ?: 0.0) > 0.0 }
         val winRate = if (count == 0) 0.0 else (wins.toDouble() / count) * 100.0
 
         return MistakeStat(

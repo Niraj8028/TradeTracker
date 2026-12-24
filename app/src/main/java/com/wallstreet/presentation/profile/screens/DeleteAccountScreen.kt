@@ -3,6 +3,8 @@ package com.wallstreet.presentation.profile.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -96,7 +98,7 @@ fun DeleteAccountScreen(
 
             Column(
                 modifier = Modifier
-
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 12.dp)
 
             ) {
@@ -189,6 +191,15 @@ fun DeleteAccountScreen(
                     Text("Delete Account")
                 }
 
+                (deleteState as? DeleteUiState.Error)?.let { error ->
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = error.message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+                Spacer(modifier = Modifier.height(24.dp))
 
             }
 
@@ -197,7 +208,7 @@ fun DeleteAccountScreen(
             ConfirmationDialog(
                 show = showDeleteAccontDialog,
                 title = "Delete Account",
-                message = "This will permanently delete your account. This cannot be undone.",
+                message = "This permanently deletes your account, trades and strategies. It cannot be undone.",
                 confirmText = "Delete",
                 isDestructive = true,
                 icon = painterResource(id = R.drawable.delete),

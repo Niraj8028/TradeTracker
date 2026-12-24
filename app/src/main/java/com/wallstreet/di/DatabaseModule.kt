@@ -14,7 +14,7 @@ val databaseModule = module {
             androidContext(),
             AppDatabase::class.java,
             "tradetrack.db"
-        ).addMigrations(AppDatabase.MIGRATION_1_2).build()
+        ).addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3).build()
     }
     single { get<AppDatabase>().tradeDao() }
     single { WorkManager.getInstance(androidContext()) }

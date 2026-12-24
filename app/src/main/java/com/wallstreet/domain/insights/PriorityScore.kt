@@ -16,9 +16,10 @@ object PriorityScore {
         severity: InsightSeverity,
         sampleSize: Int,
         deltaBoost: Double = 0.0,
+        impactScale: Double = InsightThresholds.IMPACT_SCALE,
     ): Double {
         val impact = abs(financialImpact)
-        val impactScore = impact / (impact + InsightThresholds.IMPACT_SCALE)
+        val impactScore = impact / (impact + impactScale)
         val severityWeight = when (severity) {
             InsightSeverity.CRITICAL -> 1.0
             InsightSeverity.WARNING -> 0.66

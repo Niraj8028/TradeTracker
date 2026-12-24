@@ -1,5 +1,6 @@
 package com.wallstreet.domain.model
 
+import com.wallstreet.core.util.TradeCalculator
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentId
 import com.google.type.DateTime
@@ -26,15 +27,28 @@ data class Trade(
     val mistakes: List<String> = emptyList(),
     val createAt: Long? = null,
     val trendDirection: TrendDirection? = null,
+    /** Planned stop-loss price at entry. Drives risk and R-multiple analysis. */
+    val stopLoss: Double? = null,
+    /** Planned take-profit price at entry. */
+    val target: Double? = null,
+    /** Brokerage, taxes, swap… as a positive cost. [profitLoss] is already net of this. */
+    val fees: Double = 0.0,
+    /** Contract / lot size: money made per 1.0 of quantity per 1.0 of price move. */
+    val multiplier: Double = 1.0,
+    /** Set only when the trader gave a real clock time; [tradeDate] alone is just a day. */
+    val entryTime: Long? = null,
+    val exitTime: Long? = null,
+    val emotion: TradeEmotion? = null,
+    val followedPlan: Boolean? = null,
+    /** Setup quality graded by the trader, 1 (poor) to 5 (textbook). */
+    val rating: Int? = null,
+    val updatedAt: Long? = null,
 ) {
-    fun calculateProfitLoss(): Double? {
-        if (exitPrice == null) return null
+    val isClosed: Boolean get() = profitLoss != null
 
-        return when (tradeType) {
-            TradeType.LONG -> (exitPrice - entryPrice) * quantity
-            TradeType.SHORT -> (entryPrice - exitPrice) * quantity
-        }
-    }
+    /** Net P&L recomputed from prices, contract size and fees; `null` while the trade is open. */
+    fun calculateProfitLoss(): Double? =
+        exitPrice?.let { TradeCalculator.netPnl(tradeType, entryPrice, it, quantity, multiplier, fees) }
 }
 
 enum class TradeType {

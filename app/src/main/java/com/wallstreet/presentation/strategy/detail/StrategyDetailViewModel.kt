@@ -68,7 +68,7 @@ class StrategyDetailViewModel(
             val symbol = runCatching { currencyPreferences.currencySymbol.first() }.getOrDefault("$")
 
             combine(
-                getTradesUsecase(userId, period, 500),
+                getTradesUsecase(userId, period),
                 getStrategyUseCase(),
                 getStrategyInsightsUseCase(userId, period, roles, symbol),
             ) { trades, strategies, insightsResult ->

@@ -3,6 +3,7 @@ package com.wallstreet.data.mapper
 import com.wallstreet.data.local.entity.SyncStatus
 import com.wallstreet.data.local.entity.TradeEntity
 import com.wallstreet.domain.model.Trade
+import com.wallstreet.domain.model.TradeEmotion
 
 fun TradeEntity.toDomain(): Trade = Trade(
     id = id,
@@ -22,7 +23,17 @@ fun TradeEntity.toDomain(): Trade = Trade(
     comments = comments,
     mistakes = mistakes,
     createAt = createdAt,
-    trendDirection = trendDirection
+    trendDirection = trendDirection,
+    stopLoss = stopLoss,
+    target = target,
+    fees = fees ?: 0.0,
+    multiplier = multiplier ?: 1.0,
+    entryTime = entryTime,
+    exitTime = exitTime,
+    emotion = TradeEmotion.fromName(emotion),
+    followedPlan = followedPlan,
+    rating = rating,
+    updatedAt = updatedAt,
 )
 
 fun Trade.toEntity(
@@ -46,5 +57,15 @@ fun Trade.toEntity(
     mistakes = mistakes,
     createdAt = createAt,
     syncStatus = syncStatus,
-    trendDirection = trendDirection
+    trendDirection = trendDirection,
+    stopLoss = stopLoss,
+    target = target,
+    fees = fees,
+    multiplier = multiplier,
+    entryTime = entryTime,
+    exitTime = exitTime,
+    emotion = emotion?.name,
+    followedPlan = followedPlan,
+    rating = rating,
+    updatedAt = updatedAt,
 )

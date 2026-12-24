@@ -29,13 +29,13 @@ internal object BestDayDetector : InsightDetector {
     override fun detect(ctx: InsightContext): List<Insight> {
         val best = closedByDay(ctx).entries.maxByOrNull { it.value.pnl } ?: return emptyList()
         val (day, agg) = best
-        if (agg.pnl < T.IMPACT_SCALE || agg.count < T.MIN_SAMPLE_DAY) return emptyList()
+        if (agg.pnl < ctx.impactScale || agg.count < T.MIN_SAMPLE_DAY) return emptyList()
         return listOf(
             insight(
                 id = id, category = TIMING, severity = POSITIVE, title = dayLabel(day),
                 templateKey = "timing.bestDay",
                 args = mapOf("day" to dayLabel(day), "pnl" to money(agg.pnl, ctx.currencySymbol)),
-                impact = agg.pnl, sample = agg.count,
+                impact = agg.pnl, scale = ctx.impactScale, sample = agg.count,
                 deltaBoost = roleBoost(ctx.roles, "Scalping", "Intraday"),
             )
         )
@@ -48,7 +48,7 @@ internal object WorstDayDetector : InsightDetector {
     override val category = TIMING
     override fun detect(ctx: InsightContext): List<Insight> {
         val worst = closedByDay(ctx).entries
-            .filter { it.value.pnl < 0 && abs(it.value.pnl) >= T.IMPACT_SCALE && it.value.count >= T.MIN_SAMPLE_DAY }
+            .filter { it.value.pnl < 0 && abs(it.value.pnl) >= ctx.impactScale && it.value.count >= T.MIN_SAMPLE_DAY }
             .minByOrNull { it.value.pnl } ?: return emptyList()
         val (day, agg) = worst
         return listOf(
@@ -60,7 +60,7 @@ internal object WorstDayDetector : InsightDetector {
                     "pnl" to money(agg.pnl, ctx.currencySymbol),
                     "trades" to agg.count.toString(),
                 ),
-                impact = agg.pnl, sample = agg.count,
+                impact = agg.pnl, scale = ctx.impactScale, sample = agg.count,
                 deltaBoost = roleBoost(ctx.roles, "Scalping", "Intraday"),
             )
         )
@@ -79,7 +79,7 @@ internal object ProfitFactorRiskDetector : InsightDetector {
                 id = id, category = RISK, severity = CRITICAL, title = "Profit factor below 1",
                 templateKey = "risk.profitFactor",
                 args = mapOf("pf" to String.format("%.1f", pf)),
-                impact = abs(ctx.current.overview.netPnl), sample = ctx.current.closedCount,
+                impact = abs(ctx.current.overview.netPnl), scale = ctx.impactScale, sample = ctx.current.closedCount,
             )
         )
     }
@@ -92,14 +92,14 @@ internal object DrawdownRiskDetector : InsightDetector {
     override fun detect(ctx: InsightContext): List<Insight> {
         if (ctx.current.closedCount < 10) return emptyList()
         val dd = ctx.current.maxDrawdown.amount
-        val floor = max(T.IMPACT_SCALE, 0.5 * abs(ctx.current.overview.netPnl))
+        val floor = max(ctx.impactScale, 0.5 * abs(ctx.current.overview.netPnl))
         if (dd < floor) return emptyList()
         return listOf(
             insight(
                 id = id, category = RISK, severity = WARNING, title = "Deep drawdown",
                 templateKey = "risk.drawdown",
                 args = mapOf("dd" to money(-dd, ctx.currencySymbol)),
-                impact = dd, sample = ctx.current.closedCount,
+                impact = dd, scale = ctx.impactScale, sample = ctx.current.closedCount,
             )
         )
     }
@@ -132,15 +132,15 @@ internal object RewardRiskDetector : InsightDetector {
         return when {
             rr < 1.0 -> listOf(
                 insight(id, RISK, CRITICAL, "Loss size", "risk.rewardRisk.inverted", args,
-                    impact = avgLoss, sample = closed.size)
+                    impact = avgLoss, scale = ctx.impactScale, sample = closed.size)
             )
             rr < T.RR_WEAK_MAX -> listOf(
                 insight(id, RISK, WARNING, "Reward vs risk", "risk.rewardRisk.weak", args,
-                    impact = avgLoss, sample = closed.size)
+                    impact = avgLoss, scale = ctx.impactScale, sample = closed.size)
             )
             rr >= T.RR_STRONG -> listOf(
                 insight(id, RISK, POSITIVE, "Reward vs risk", "risk.rewardRisk.strong", args,
-                    impact = 0.0, sample = closed.size)
+                    impact = 0.0, scale = ctx.impactScale, sample = closed.size)
             )
             else -> emptyList()
         }
@@ -160,7 +160,7 @@ internal object LossStreakDetector : InsightDetector {
                 id = id, category = DISCIPLINE, severity = WARNING, title = "Losing streak",
                 templateKey = "discipline.lossStreak",
                 args = mapOf("n" to n.toString()),
-                impact = 0.0, sample = n,
+                impact = 0.0, scale = ctx.impactScale, sample = n,
                 deltaBoost = roleBoost(ctx.roles, "Scalping", "Intraday"),
             )
         )

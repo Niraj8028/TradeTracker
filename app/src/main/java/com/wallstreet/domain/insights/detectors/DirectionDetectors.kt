@@ -29,7 +29,7 @@ internal object DirectionalEdgeDetector : InsightDetector {
                     "betterSide" to if (longBetter) "long" else "short",
                     "worseWr" to percent(if (longBetter) s.winRate else l.winRate),
                 ),
-                impact = 0.0, sample = l.count + s.count,
+                impact = 0.0, scale = ctx.impactScale, sample = l.count + s.count,
             )
         )
     }
@@ -56,7 +56,7 @@ internal object BleedingDirectionDetector : InsightDetector {
                     "loserPnl" to money(loser.pnl, ctx.currencySymbol),
                     "winnerSide" to if (longBleeds) "short" else "long",
                 ),
-                impact = loser.pnl, sample = loser.count,
+                impact = loser.pnl, scale = ctx.impactScale, sample = loser.count,
             )
         )
     }
@@ -83,7 +83,7 @@ internal object TrendEdgeDetector : InsightDetector {
                     "worstWr" to percent(worst.winRate),
                     "worstLabel" to trendLabel(worst.direction),
                 ),
-                impact = 0.0, sample = best.trades,
+                impact = 0.0, scale = ctx.impactScale, sample = best.trades,
                 deltaBoost = roleBoost(ctx.roles, "Swing"),
             )
         )
@@ -105,7 +105,7 @@ internal object TrendLosingDetector : InsightDetector {
                         "label" to trendLabel(s.direction),
                         "pnl" to money(s.totalPnl, ctx.currencySymbol),
                     ),
-                    impact = s.totalPnl, sample = s.trades,
+                    impact = s.totalPnl, scale = ctx.impactScale, sample = s.trades,
                     deltaBoost = roleBoost(ctx.roles, "Swing"),
                 )
             }

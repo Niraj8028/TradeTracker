@@ -10,10 +10,11 @@ import java.util.Locale
 fun List<Trade>.calculateTotalPnL(): Double =
     sumOf { it.profitLoss ?: it.calculateProfitLoss() ?: 0.0 }
 
+/** 0..100 over closed trades only: an open trade has no result yet, so it can't count either way. */
 fun List<Trade>.calculateWinRate(): Double {
-    if (isEmpty()) return 0.0
-    val wins = count { (it.profitLoss ?: it.calculateProfitLoss() ?: 0.0) > 0 }
-    return (wins.toDouble() / size) * 100
+    val results = mapNotNull { it.profitLoss ?: it.calculateProfitLoss() }
+    if (results.isEmpty()) return 0.0
+    return results.count { it > 0.0 }.toDouble() / results.size * 100
 }
 
 fun Trade.toLocalDate(): LocalDate {
@@ -47,6 +48,10 @@ fun Double.formatPnl(symbol: String = "$"): String {
             }.reversed()
             "$prefix$symbol$withCommas"
         }
+
+        // Small results keep their cents: on a small account 0.45 is a real result, not zero.
+        abs < 100 && Math.round(abs * 100) % 100 != 0L ->
+            "$prefix$symbol${String.format(Locale.US, "%.2f", abs)}"
 
         else -> "$prefix$symbol${String.format(Locale.US, "%.0f", abs)}"
     }

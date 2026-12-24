@@ -22,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.wallstreet.core.util.formatPnl
 import com.wallstreet.domain.model.HomeStats
 import com.wallstreet.ui.theme.DangerRed
 import com.wallstreet.ui.theme.LocalCurrencySymbol
@@ -41,8 +42,8 @@ fun StatsRow(stats: HomeStats) {
         stats.riskRewardRatio >= 1.0 -> PrimaryBlue
         else                         -> DangerRed
     }
-    val avgWinText = "+$symbol${"%.0f".format(stats.avgProfit)}"
-    val avgLossText = "$symbol${"%.0f".format(stats.avgLoss)}"
+    val avgWinText = stats.avgProfit.formatPnl(symbol)
+    val avgLossText = stats.avgLoss.formatPnl(symbol)
     val rrText = "${"%.1f".format(stats.riskRewardRatio)}x"
     val winRateText = "${"%.1f".format(stats.winRate)}%"
 

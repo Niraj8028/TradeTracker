@@ -26,18 +26,16 @@ data class TradeDto(
     // TODO work on mistakes model
     val mistakes: List<String> = emptyList(),
     val createdAt: Long? = null,
-    val trendDirection: String? = null
-) {
-    fun calculateProfitLoss(): Double {
-        return if (exitPrice != null) {
-            when (tradeType) {
-                TradeType.LONG -> (exitPrice - entryPrice) * quantity
-                TradeType.SHORT -> (entryPrice - exitPrice) * quantity
-            }
-        } else {
-            0.0
-        }
-    }
-}
-
-
+    val trendDirection: String? = null,
+    // Added in 1.1. All nullable so documents written by 1.0 still load.
+    val stopLoss: Double? = null,
+    val target: Double? = null,
+    val fees: Double? = null,
+    val multiplier: Double? = null,
+    val entryTime: Long? = null,
+    val exitTime: Long? = null,
+    val emotion: String? = null,
+    val followedPlan: Boolean? = null,
+    val rating: Int? = null,
+    val updatedAt: Long? = null,
+)

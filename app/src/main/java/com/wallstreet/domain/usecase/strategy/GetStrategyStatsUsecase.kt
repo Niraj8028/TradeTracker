@@ -8,6 +8,7 @@ import com.wallstreet.domain.repository.TradeRepository
 
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import com.wallstreet.domain.usecase.trade.GetTradesUseCase
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -28,7 +29,7 @@ class GetStrategyStatsUsecase(
                 .atStartOfDay(ZoneId.systemDefault())
                 .toInstant()
                 .toEpochMilli(),
-            500
+            GetTradesUseCase.NO_LIMIT
         )
     ) { strategies, trades ->
         val tradesByStrategy =

@@ -117,8 +117,7 @@ class AnalyticsRepositoryImp : AnalyticsRepository {
             val group = withDirection.filter { it.trendDirection == dir }
             if (group.isEmpty()) return@mapNotNull null
             val totalPnl = group.sumOf { it.profitLoss ?: 0.0 }
-            val wins = group.count { (it.profitLoss ?: 0.0) > 0 }
-            val winRate = wins.toDouble() / group.size * 100
+            val winRate = group.calculateWinRate()
             TrendStat(direction = dir, trades = group.size, totalPnl = totalPnl, winRate = winRate)
         }
         return TrendPerformanceData(stats)
