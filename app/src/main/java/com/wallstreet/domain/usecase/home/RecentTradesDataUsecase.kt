@@ -1,5 +1,6 @@
 package com.wallstreet.domain.usecase.home
 
+import com.wallstreet.core.util.rMultiple
 import com.wallstreet.domain.model.RecentTradeItem
 import com.wallstreet.domain.model.Trade
 
@@ -9,19 +10,22 @@ class RecentTradesDataUsecase {
     }
 }
 
-fun getRecentTradeData(trades: List<Trade>): List<RecentTradeItem> {
-    return trades.sortedByDescending { it.tradeDate }
+fun getRecentTradeData(trades: List<Trade>): List<RecentTradeItem> =
+    trades.sortedByDescending { it.tradeDate }
         .take(10)
-        .map { trade ->
-            RecentTradeItem(
-                exitPrice = trade.exitPrice,
-                entryPrice = trade.entryPrice,
-                quanity = trade.quantity,
-                tradeType = trade.tradeType,
-                profitLoss = trade.profitLoss ?: trade.calculateProfitLoss() ?: 0.0,
-                symbol = trade.symbol,
-                id = trade.id,
-                tradeDate = trade.tradeDate
-            )
-        }
-}
+        .map { it.toListItem() }
+
+fun Trade.toListItem(): RecentTradeItem = RecentTradeItem(
+    id = id,
+    entryPrice = entryPrice,
+    exitPrice = exitPrice,
+    quanity = quantity,
+    tradeType = tradeType,
+    profitLoss = profitLoss ?: calculateProfitLoss() ?: 0.0,
+    symbol = symbol,
+    tradeDate = tradeDate,
+    isOpen = exitPrice == null && profitLoss == null,
+    rMultiple = rMultiple,
+    strategy = strategy,
+    mistakeCount = mistakes.size,
+)

@@ -8,5 +8,10 @@ data class RecentTradeItem(
     val tradeType: TradeType,
     val profitLoss: Double,
     val symbol: String,
-    val tradeDate: Long
+    val tradeDate: Long,
+    /** No exit yet, so [profitLoss] is not a result. */
+    val isOpen: Boolean = false,
+    val rMultiple: Double? = null,
+    val strategy: String = "",
+    val mistakeCount: Int = 0,
 )

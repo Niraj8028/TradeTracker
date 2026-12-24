@@ -32,7 +32,7 @@ import com.wallstreet.domain.model.Strategy
 fun StrategyDropdown(
     selectedStrategy: Strategy?,
     strategies: List<Strategy>,
-    onStrategySelected: (Strategy) -> Unit,
+    onStrategySelected: (Strategy?) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -75,6 +75,21 @@ fun StrategyDropdown(
                 onDismissRequest = { expanded = false },
                 modifier = Modifier.background(MaterialTheme.colorScheme.surface)
             ) {
+                if (selectedStrategy != null) {
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = "No strategy",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        },
+                        onClick = {
+                            onStrategySelected(null)
+                            expanded = false
+                        }
+                    )
+                }
                 strategies.forEach { strategy ->
                     DropdownMenuItem(
                         text = {

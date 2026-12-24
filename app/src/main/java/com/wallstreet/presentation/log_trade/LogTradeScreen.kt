@@ -36,7 +36,6 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.TrendingDown
 import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material3.CircularProgressIndicator
@@ -70,11 +69,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wallstreet.core.util.HapticStyle
-import com.wallstreet.core.util.format
 import com.wallstreet.core.util.formatPnl
 import com.wallstreet.core.util.hapticClickable
 import com.wallstreet.ui.theme.LocalCurrencySymbol
-import com.wallstreet.domain.model.Strategy
 import com.wallstreet.domain.model.TradeType
 import com.wallstreet.domain.model.TrendDirection
 import com.wallstreet.presentation.log_trade.components.FlowRow
@@ -83,36 +80,43 @@ import com.wallstreet.ui.theme.DangerRed
 import com.wallstreet.ui.theme.PrimaryBlue
 import com.wallstreet.ui.theme.SuccessGreen
 import com.wallstreet.ui.theme.White
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import com.wallstreet.core.util.formatMoney
+import com.wallstreet.domain.analytics.DayState
+import com.wallstreet.domain.analytics.TodayStatus
+import com.wallstreet.domain.model.TradeEmotion
+import java.time.LocalTime
+import java.time.ZoneOffset
 import org.koin.androidx.compose.koinViewModel
 import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import kotlin.math.abs
 
 private val TrendAmber = Color(0xFFF59E0B)
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LogTradeScreen(
     onNavigateBack: () -> Unit = {},
     onNavigateToHome: () -> Unit = onNavigateBack,
+    editTradeId: String? = null,
     viewModel: LogTradeViewModel = koinViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val datePickerState = rememberDatePickerState(initialSelectedDateMillis = uiState.tradeDate)
-    var showDatePicker by remember { mutableStateOf(false) }
 
-    val datePick = remember(uiState.tradeDate) {
-        val tradeDate = Instant.ofEpochMilli(uiState.tradeDate)
-            .atZone(ZoneId.systemDefault())
-            .toLocalDate()
-        val today = LocalDate.now()
-        when (tradeDate) {
-            today -> "today"
-            today.minusDays(1) -> "yesterday"
-            else -> "custom"
+    LaunchedEffect(editTradeId) {
+        if (editTradeId != null) viewModel.startEditing(editTradeId)
+    }
+    LaunchedEffect(uiState.success) {
+        if (uiState.success) {
+            // Editing returns to the trade it was opened from; a new trade goes to the journal.
+            if (editTradeId != null) onNavigateBack() else onNavigateToHome()
+            viewModel.resetSuccess()
         }
     }
 
@@ -122,43 +126,13 @@ fun LogTradeScreen(
         uri?.let { viewModel.onImageSelected(it.toString()) }
     }
 
-    LaunchedEffect(uiState.success) {
-        if (uiState.success) {
-            onNavigateToHome()
-            viewModel.resetSuccess()
-        }
-    }
-
-    // LiveCalc derived values
-    val entryVal = uiState.entryPrice.toDoubleOrNull()
-    val exitVal  = uiState.exitPrice.toDoubleOrNull()
-    val qtyVal   = uiState.quantity.toDoubleOrNull()
-    val stopVal  = uiState.stopLoss?.toDoubleOrNull()
-    val isLong   = uiState.tradeType == TradeType.LONG
-
-    val pnl: Double? = if (entryVal != null && exitVal != null && qtyVal != null)
-        (if (isLong) (exitVal - entryVal) else (entryVal - exitVal)) * qtyVal
-    else null
-
-    val pctReturn: Double? = if (entryVal != null && exitVal != null && entryVal > 0)
-        (if (isLong) ((exitVal - entryVal) / entryVal) else ((entryVal - exitVal) / entryVal)) * 100
-    else null
-
-    val rrRatio: Double? = if (entryVal != null && exitVal != null && stopVal != null) {
-        val reward = abs(exitVal - entryVal)
-        val risk   = if (isLong) abs(entryVal - stopVal) else abs(stopVal - entryVal)
-        if (risk > 0) reward / risk else null
-    } else null
-
-    val customDateLabel = remember(uiState.tradeDate) {
-        Instant.ofEpochMilli(uiState.tradeDate)
-            .atZone(ZoneId.systemDefault())
-            .format(DateTimeFormatter.ofPattern("d MMM"))
-    }
+    var picker by remember { mutableStateOf<FormPicker?>(null) }
+    val live = remember(uiState) { TradeForm.live(uiState) }
+    val currency = LocalCurrencySymbol.current
 
     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-
         Column(modifier = Modifier.fillMaxSize()) {
+
             // ── Header ───────────────────────────────────────────────────────
             Row(
                 modifier = Modifier
@@ -184,7 +158,7 @@ fun LogTradeScreen(
                     )
                 }
                 Text(
-                    text = "Log Trade",
+                    text = if (editTradeId != null) "Edit Trade" else "Log Trade",
                     fontSize = 20.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = MaterialTheme.colorScheme.onBackground,
@@ -199,9 +173,11 @@ fun LogTradeScreen(
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 14.dp)
-                    .padding(bottom = 80.dp),
+                    .padding(bottom = 96.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                if (!uiState.isEditing) DailyLimitBanner(uiState.today, currency)
+
                 // ── Card 1: Trade ────────────────────────────────────────────
                 TradeCard {
                     Row(
@@ -211,41 +187,36 @@ fun LogTradeScreen(
                         FieldBlock(label = "Symbol", modifier = Modifier.weight(1.6f)) {
                             TradeInput(
                                 value = uiState.symbol,
-                                onChange = { viewModel.onSymbolChanged(it) },
-                                placeholder = "AAPL",
+                                onChange = viewModel::onSymbolChanged,
+                                placeholder = "NIFTY",
                                 isError = uiState.symbolError != null,
-                                trailingContent = {
-                                    Icon(Icons.Default.Search, null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(14.dp))
-                                },
-                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
-                            )
-                            if (uiState.symbolError != null) {
-                                Text(uiState.symbolError!!, fontSize = 10.sp,
-                                    color = MaterialTheme.colorScheme.error,
-                                    maxLines = 2, overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(top = 2.dp, start = 2.dp))
-                            }
-                        }
-                        FieldBlock(label = "Qty", hint = "shares", modifier = Modifier.weight(1f)) {
-                            TradeInput(
-                                value = uiState.quantity,
-                                onChange = { viewModel.onQuantityChanged(it) },
-                                placeholder = "100",
-                                isError = uiState.quantityError != null,
                                 keyboardOptions = KeyboardOptions(
-                                    keyboardType = KeyboardType.Decimal,
+                                    capitalization = KeyboardCapitalization.Characters,
+                                    autoCorrectEnabled = false,
                                     imeAction = ImeAction.Next
                                 )
                             )
-                            if (uiState.quantityError != null) {
-                                Text(uiState.quantityError!!, fontSize = 10.sp,
-                                    color = MaterialTheme.colorScheme.error,
-                                    maxLines = 2, overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(top = 2.dp, start = 2.dp))
-                            }
+                            FieldError(uiState.symbolError)
                         }
+                        FieldBlock(label = "Qty", modifier = Modifier.weight(1f)) {
+                            TradeInput(
+                                value = uiState.quantity,
+                                onChange = viewModel::onQuantityChanged,
+                                placeholder = "100",
+                                isError = uiState.quantityError != null,
+                                keyboardOptions = DecimalKeyboard
+                            )
+                            FieldError(uiState.quantityError)
+                        }
+                    }
+
+                    if (uiState.symbol.isEmpty() && uiState.recentSymbols.isNotEmpty()) {
+                        ChoiceChips(
+                            options = uiState.recentSymbols,
+                            isSelected = { false },
+                            label = { it },
+                            onSelect = viewModel::onSymbolChanged
+                        )
                     }
 
                     FieldBlock(label = "Direction") {
@@ -260,64 +231,113 @@ fun LogTradeScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         FieldBlock(label = "Entry", modifier = Modifier.weight(1f)) {
-                            TradeInput(
-                                value = uiState.entryPrice,
-                                onChange = { viewModel.onEntryPriceChanged(it) },
-                                placeholder = "0.00",
-                                prefix = LocalCurrencySymbol.current,
-                                isError = uiState.entryPriceError != null,
-                                keyboardOptions = KeyboardOptions(
-                                    keyboardType = KeyboardType.Decimal,
-                                    imeAction = ImeAction.Next
-                                )
-                            )
-                            if (uiState.entryPriceError != null) {
-                                Text(uiState.entryPriceError!!, fontSize = 10.sp,
-                                    color = MaterialTheme.colorScheme.error,
-                                    maxLines = 2, overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(top = 2.dp, start = 2.dp))
-                            }
+                            PriceInput(uiState.entryPrice, viewModel::onEntryPriceChanged, uiState.entryPriceError)
                         }
-                        FieldBlock(label = "Exit", modifier = Modifier.weight(1f)) {
-                            TradeInput(
-                                value = uiState.exitPrice,
-                                onChange = { viewModel.onExitPriceChanged(it) },
-                                placeholder = "0.00",
-                                prefix = LocalCurrencySymbol.current,
-                                isError = uiState.exitPriceError != null,
-                                keyboardOptions = KeyboardOptions(
-                                    keyboardType = KeyboardType.Decimal,
-                                    imeAction = ImeAction.Next
-                                )
-                            )
-                            if (uiState.exitPriceError != null) {
-                                Text(uiState.exitPriceError!!, fontSize = 10.sp,
-                                    color = MaterialTheme.colorScheme.error,
-                                    maxLines = 2, overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(top = 2.dp, start = 2.dp))
-                            }
+                        FieldBlock(label = "Exit", optional = true, modifier = Modifier.weight(1f)) {
+                            PriceInput(uiState.exitPrice, viewModel::onExitPriceChanged, uiState.exitPriceError)
+                        }
+                    }
+                    if (uiState.exitPrice.isEmpty()) {
+                        HelperText("Leave the exit empty while the trade is open. You can close it later from the journal.")
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        FieldBlock(label = "Stop loss", optional = true, modifier = Modifier.weight(1f)) {
+                            PriceInput(uiState.stopLoss, viewModel::onStopLossChanged, uiState.stopLossError)
+                        }
+                        FieldBlock(label = "Target", optional = true, modifier = Modifier.weight(1f)) {
+                            PriceInput(uiState.target, viewModel::onTargetChanged, uiState.targetError)
                         }
                     }
 
-                    FieldBlock(label = "Stop loss", optional = true) {
-                        TradeInput(
-                            value = uiState.stopLoss ?: "",
-                            onChange = { viewModel.onStopLossChanged(it) },
-                            placeholder = "0.00",
-                            prefix = LocalCurrencySymbol.current,
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Decimal,
-                                imeAction = ImeAction.Next
+                    SizeAdvice(
+                        live = live,
+                        quantityIsEmpty = uiState.quantity.isEmpty(),
+                        allowedRisk = uiState.plan.riskPerTrade,
+                        currency = currency,
+                        onUse = viewModel::onUseSuggestedQuantity
+                    )
+
+                    LiveCalcStrip(live = live, currency = currency)
+                }
+
+                // ── Card 2: Costs, size and times ────────────────────────────
+                TradeCard {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        FieldBlock(label = "Fees", optional = true, modifier = Modifier.weight(1f)) {
+                            PriceInput(uiState.fees, viewModel::onFeesChanged, null)
+                        }
+                        FieldBlock(label = "Contract size", optional = true, modifier = Modifier.weight(1f)) {
+                            TradeInput(
+                                value = uiState.multiplier,
+                                onChange = viewModel::onMultiplierChanged,
+                                placeholder = "1",
+                                isError = uiState.multiplierError != null,
+                                keyboardOptions = DecimalKeyboard
                             )
+                            FieldError(uiState.multiplierError)
+                        }
+                    }
+                    HelperText(
+                        "Contract size is what 1 unit of quantity stands for. Shares: 1. Gold (XAUUSD) in lots: 100. " +
+                            "Forex in lots: 100000. F&O in lots: the lot size."
+                    )
+
+                    FieldBlock(label = "Trade date") {
+                        DateChipRow(
+                            day = uiState.day,
+                            onToday = { viewModel.onDayChange(LocalDate.now()) },
+                            onYesterday = { viewModel.onDayChange(LocalDate.now().minusDays(1)) },
+                            onPick = { picker = FormPicker.DAY }
                         )
                     }
 
-                    LiveCalcStrip(pnl = pnl, pctReturn = pctReturn, rrRatio = rrRatio)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        FieldBlock(label = "Entry time", optional = true, modifier = Modifier.weight(1f)) {
+                            TimeField(
+                                time = uiState.entryTime,
+                                onPick = { picker = FormPicker.ENTRY_TIME },
+                                onClear = { viewModel.onEntryTimeChange(null) }
+                            )
+                        }
+                        FieldBlock(label = "Exit time", optional = true, modifier = Modifier.weight(1f)) {
+                            TimeField(
+                                time = uiState.exitTime,
+                                enabled = uiState.exitPrice.isNotEmpty(),
+                                onPick = { picker = FormPicker.EXIT_TIME },
+                                onClear = { viewModel.onExitTimeChange(null) }
+                            )
+                        }
+                    }
+                    FieldError(uiState.timeError)
+                    if (uiState.exitTime != null && uiState.exitPrice.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .hapticClickable(HapticStyle.Light) { picker = FormPicker.EXIT_DAY }
+                                .padding(vertical = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            HelperText(
+                                uiState.exitDay?.let { "Closed on ${it.format(DAY_FORMAT)}" } ?: "Closed the same day"
+                            )
+                            Text("Change", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = PrimaryBlue)
+                        }
+                    }
                 }
 
-                // ── Card 2: Context ──────────────────────────────────────────
+                // ── Card 3: Setup ────────────────────────────────────────────
                 TradeCard {
-                    FieldBlock(label = "Strategy") {
+                    FieldBlock(label = "Strategy", optional = true) {
                         StrategyDropdown(
                             selectedStrategy = uiState.selectedStrategy,
                             strategies = uiState.strategies,
@@ -332,48 +352,51 @@ fun LogTradeScreen(
                         )
                     }
 
-                    FieldBlock(label = "Trade date") {
-                        DateChipRow(
-                            selected = datePick,
-                            customLabel = customDateLabel,
-                            onSelect = { chip ->
-                                when (chip) {
-                                    "today" -> viewModel.onDateChange(System.currentTimeMillis())
-                                    "yesterday" -> viewModel.onDateChange(System.currentTimeMillis() - 86_400_000L)
-                                    "custom" -> showDatePicker = true
-                                }
-                            }
-                        )
+                    FieldBlock(label = "Setup quality", optional = true) {
+                        StarRating(rating = uiState.rating, onSelect = viewModel::onRatingSelected)
                     }
                 }
 
-                // ── Card 3: Mistakes ─────────────────────────────────────────
+                // ── Card 4: Mindset ──────────────────────────────────────────
                 TradeCard {
-                    FieldBlock(
-                        label = "Mistakes",
-                        optional = true
-                    ) {
+                    FieldBlock(label = "Did you follow your plan?", optional = true) {
+                        ChoiceChips(
+                            options = listOf(true, false),
+                            isSelected = { uiState.followedPlan == it },
+                            label = { if (it) "Yes" else "No" },
+                            onSelect = viewModel::onFollowedPlanSelected
+                        )
+                    }
+                    FieldBlock(label = "How did you feel going in?", optional = true) {
+                        ChoiceChips(
+                            options = TradeEmotion.entries,
+                            isSelected = { uiState.emotion == it },
+                            label = { it.label },
+                            onSelect = viewModel::onEmotionSelected
+                        )
+                    }
+                    FieldBlock(label = "Mistakes", optional = true) {
                         MistakeChipSet(
                             selected = uiState.selectedMistakes,
-                            mistakes = viewModel.mistakes,
+                            // Tags from an import or an older version stay visible, so they can be removed.
+                            mistakes = (viewModel.mistakes + uiState.selectedMistakes).distinct(),
                             onToggle = { viewModel.onMistakeToggled(it) }
                         )
                     }
                 }
 
-                // ── Card 4: Notes + Screenshot ───────────────────────────────
+                // ── Card 5: Notes + Screenshot ───────────────────────────────
                 TradeCard {
                     FieldBlock(
                         label = "Notes",
                         optional = true,
-                        hint = "${uiState.comments.length} / 500"
+                        hint = "${uiState.comments.length} / $MAX_NOTE_LENGTH"
                     ) {
                         NotesTextArea(
                             value = uiState.comments,
-                            onChange = { if (it.length <= 500) viewModel.onCommentsAdded(it) }
+                            onChange = { if (it.length <= MAX_NOTE_LENGTH) viewModel.onCommentsAdded(it) }
                         )
                     }
-
                     FieldBlock(label = "Screenshot", optional = true) {
                         ScreenshotUploadButton(
                             uri = uiState.imageUri,
@@ -382,30 +405,27 @@ fun LogTradeScreen(
                         )
                     }
                 }
-
-                if (uiState.error != null) {
-                    Text(
-                        text = uiState.error!!,
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(MaterialTheme.colorScheme.error.copy(alpha = 0.10f))
-                            .padding(horizontal = 12.dp, vertical = 10.dp)
-                    )
-                }
             }
         }
 
         // ── Sticky save bar ──────────────────────────────────────────────────
-        Box(
+        Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .background(MaterialTheme.colorScheme.background.copy(alpha = 0.95f))
-                .padding(horizontal = 14.dp, vertical = 10.dp)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            uiState.error?.let { message ->
+                Text(
+                    text = message,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -434,7 +454,7 @@ fun LogTradeScreen(
                     ) {
                         Icon(Icons.Default.Check, null, tint = White, modifier = Modifier.size(15.dp))
                         Text(
-                            text = "Save Trade",
+                            text = if (editTradeId != null) "Save Changes" else "Save Trade",
                             fontSize = 14.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = White
@@ -445,22 +465,276 @@ fun LogTradeScreen(
         }
     }
 
-    if (showDatePicker) {
-        DatePickerDialog(
-            onDismissRequest = { showDatePicker = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    datePickerState.selectedDateMillis?.let { viewModel.onDateChange(it) }
-                    showDatePicker = false
-                }) { Text("OK") }
+    when (picker) {
+        FormPicker.DAY -> DayPickerDialog(
+            initial = uiState.day,
+            onDismiss = { picker = null },
+            onPicked = { viewModel.onDayChange(it); picker = null }
+        )
+        FormPicker.EXIT_DAY -> DayPickerDialog(
+            initial = uiState.exitDay ?: uiState.day,
+            onDismiss = { picker = null },
+            onPicked = { viewModel.onExitDayChange(it); picker = null }
+        )
+        FormPicker.ENTRY_TIME -> ClockDialog(
+            title = "Entry time",
+            initial = uiState.entryTime,
+            onDismiss = { picker = null },
+            onPicked = { viewModel.onEntryTimeChange(it); picker = null }
+        )
+        FormPicker.EXIT_TIME -> ClockDialog(
+            title = "Exit time",
+            initial = uiState.exitTime ?: uiState.entryTime,
+            onDismiss = { picker = null },
+            onPicked = { viewModel.onExitTimeChange(it); picker = null }
+        )
+        null -> Unit
+    }
+}
+
+private enum class FormPicker { DAY, EXIT_DAY, ENTRY_TIME, EXIT_TIME }
+
+private const val MAX_NOTE_LENGTH = 1000
+private val DAY_FORMAT = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
+private val DecimalKeyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next)
+
+@Composable
+private fun FieldError(message: String?) {
+    if (message == null) return
+    Text(
+        text = message,
+        fontSize = 10.5.sp,
+        lineHeight = 14.sp,
+        color = MaterialTheme.colorScheme.error,
+        modifier = Modifier.padding(top = 2.dp, start = 2.dp)
+    )
+}
+
+@Composable
+private fun HelperText(text: String) {
+    Text(
+        text = text,
+        fontSize = 11.5.sp,
+        lineHeight = 15.sp,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+}
+
+@Composable
+private fun PriceInput(value: String, onChange: (String) -> Unit, error: String?) {
+    TradeInput(
+        value = value,
+        onChange = onChange,
+        placeholder = "0.00",
+        prefix = LocalCurrencySymbol.current,
+        isError = error != null,
+        keyboardOptions = DecimalKeyboard
+    )
+    FieldError(error)
+}
+
+/** Shown before another trade is logged on a day that has already reached one of the limits. */
+@Composable
+private fun DailyLimitBanner(today: TodayStatus?, currency: String) {
+    if (today == null || today.state == DayState.CLEAR) return
+    val stop = today.state == DayState.STOP
+    val color = if (stop) DangerRed else TrendAmber
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(color.copy(alpha = 0.12f))
+            .border(1.dp, color.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Text(
+            text = if (stop) "You've reached today's limit" else "Close to today's limit",
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        val trades = "${today.totalTrades} ${if (today.totalTrades == 1) "trade" else "trades"}"
+        HelperText(
+            "$trades, ${today.netPnl.formatPnl(currency)} today." +
+                if (stop) " Your plan says to stop here." else ""
+        )
+    }
+}
+
+/** Position size worked out from the trading plan, or a warning when the stop risks too much. */
+@Composable
+private fun SizeAdvice(
+    live: LiveNumbers,
+    quantityIsEmpty: Boolean,
+    allowedRisk: Double?,
+    currency: String,
+    onUse: (Double) -> Unit
+) {
+    val suggested = live.suggestedQuantity ?: return
+    if (allowedRisk == null || (!quantityIsEmpty && !live.overPlanRisk)) return
+    val color = if (live.overPlanRisk) DangerRed else PrimaryBlue
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(color.copy(alpha = 0.10f))
+            .hapticClickable(HapticStyle.Light) { onUse(suggested) }
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(
+            text = if (live.overPlanRisk) {
+                "This risks ${(live.risk ?: 0.0).formatMoney(currency)}. Your plan allows ${allowedRisk.formatMoney(currency)}."
+            } else {
+                "A quantity of ${TradeForm.plain(suggested)} risks ${allowedRisk.formatMoney(currency)}, as your plan allows."
             },
-            dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) { Text("Cancel") }
-            }
-        ) {
-            DatePicker(state = datePickerState)
+            fontSize = 12.sp,
+            lineHeight = 16.sp,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            text = "Use ${TradeForm.plain(suggested)}",
+            fontSize = 12.5.sp,
+            fontWeight = FontWeight.Bold,
+            color = color
+        )
+    }
+}
+
+@Composable
+private fun <T> ChoiceChips(
+    options: List<T>,
+    isSelected: (T) -> Boolean,
+    label: (T) -> String,
+    onSelect: (T) -> Unit
+) {
+    FlowRow(modifier = Modifier.fillMaxWidth()) {
+        options.forEach { option ->
+            val active = isSelected(option)
+            Text(
+                text = label(option),
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (active) White else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(if (active) PrimaryBlue else MaterialTheme.colorScheme.surfaceVariant)
+                    .border(
+                        1.5.dp,
+                        if (active) PrimaryBlue else MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
+                        RoundedCornerShape(999.dp)
+                    )
+                    .hapticClickable(HapticStyle.Light) { onSelect(option) }
+                    .padding(horizontal = 14.dp, vertical = 8.dp)
+            )
         }
     }
+}
+
+@Composable
+private fun StarRating(rating: Int?, onSelect: (Int) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        (1..5).forEach { star ->
+            val filled = rating != null && star <= rating
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .hapticClickable(HapticStyle.Light) { onSelect(star) },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = if (filled) Icons.Filled.Star else Icons.Outlined.StarOutline,
+                    contentDescription = "$star out of 5",
+                    tint = if (filled) TrendAmber else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(26.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TimeField(time: LocalTime?, onPick: () -> Unit, onClear: () -> Unit, enabled: Boolean = true) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .border(1.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f), RoundedCornerShape(10.dp))
+            .hapticClickable(HapticStyle.Light, enabled = enabled) { onPick() }
+            .padding(start = 11.dp, end = 4.dp)
+            .height(42.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = when {
+                time != null -> time.format(CLOCK_FORMAT)
+                enabled -> "Set time"
+                else -> "Needs an exit"
+            },
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium,
+            color = if (time != null) MaterialTheme.colorScheme.onSurface
+            else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (enabled) 0.7f else 0.4f),
+            maxLines = 1,
+            modifier = Modifier.weight(1f)
+        )
+        if (time != null) {
+            IconButton(onClick = onClear, modifier = Modifier.size(36.dp)) {
+                Icon(
+                    Icons.Default.Close,
+                    contentDescription = "Clear time",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(14.dp)
+                )
+            }
+        }
+    }
+}
+
+private val CLOCK_FORMAT = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DayPickerDialog(initial: LocalDate, onDismiss: () -> Unit, onPicked: (LocalDate) -> Unit) {
+    // The picker works in UTC midnights, so convert through UTC both ways. Using the phone's own
+    // zone here moves the date back a day anywhere west of Greenwich.
+    val state = rememberDatePickerState(
+        initialSelectedDateMillis = initial.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+    )
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = {
+                state.selectedDateMillis
+                    ?.let { onPicked(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) }
+                    ?: onDismiss()
+            }) { Text("OK") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    ) {
+        DatePicker(state = state)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ClockDialog(title: String, initial: LocalTime?, onDismiss: () -> Unit, onPicked: (LocalTime) -> Unit) {
+    val start = remember { initial ?: LocalTime.now() }
+    val state = rememberTimePickerState(initialHour = start.hour, initialMinute = start.minute, is24Hour = false)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title, style = MaterialTheme.typography.titleMedium) },
+        text = { TimePicker(state = state) },
+        confirmButton = {
+            TextButton(onClick = { onPicked(LocalTime.of(state.hour, state.minute)) }) { Text("OK") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
 }
 
 // ── Card container ────────────────────────────────────────────────────────────
@@ -713,7 +987,6 @@ private fun TrendSegment(
                     .clip(RoundedCornerShape(8.dp))
                     .background(bgColor)
                     .hapticClickable(HapticStyle.Light) {
-                        if (selected == opt.dir) return@hapticClickable
                         onSelect(opt.dir)
                     }
                     .padding(vertical = 7.dp),
@@ -739,62 +1012,48 @@ private fun TrendSegment(
 // ── Live Calc strip ───────────────────────────────────────────────────────────
 
 @Composable
-private fun LiveCalcStrip(pnl: Double?, pctReturn: Double?, rrRatio: Double?) {
-    val bgColor = when {
-        pnl == null -> MaterialTheme.colorScheme.surfaceVariant
-        pnl >= 0    -> SuccessGreen.copy(alpha = 0.12f)
-        else        -> DangerRed.copy(alpha = 0.12f)
+private fun LiveCalcStrip(live: LiveNumbers, currency: String) {
+    val pnl = live.netPnl
+    val color = @Composable { value: Double? ->
+        when {
+            value == null -> MaterialTheme.colorScheme.onSurfaceVariant
+            value >= 0 -> SuccessGreen
+            else -> DangerRed
+        }
     }
-
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
-            .background(bgColor)
+            .background(
+                when {
+                    pnl == null -> MaterialTheme.colorScheme.surfaceVariant
+                    pnl >= 0 -> SuccessGreen.copy(alpha = 0.12f)
+                    else -> DangerRed.copy(alpha = 0.12f)
+                }
+            )
             .padding(horizontal = 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        CalcCell("P&L", pnl?.formatPnl(currency) ?: "—", color(pnl), Modifier.weight(1f))
         CalcCell(
-            label = "P&L",
-            value = if (pnl == null) "—" else pnl.formatPnl(LocalCurrencySymbol.current),
-            color = when {
-                pnl == null -> MaterialTheme.colorScheme.onSurfaceVariant
-                pnl >= 0    -> SuccessGreen
-                else        -> DangerRed
+            "RETURN",
+            live.returnPercent?.let { "${if (it >= 0) "+" else ""}${String.format(Locale.US, "%.2f", it)}%" } ?: "—",
+            color(live.returnPercent),
+            Modifier.weight(1f)
+        )
+        CalcCell("RISK", live.risk?.formatMoney(currency) ?: "—", MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
+        // Once the trade is closed the result in R matters; before that, the planned ratio does.
+        val r = live.resultR
+        CalcCell(
+            if (r != null) "RESULT" else "PLAN",
+            when {
+                r != null -> "${if (r >= 0) "+" else ""}${String.format(Locale.US, "%.1f", r)}R"
+                live.plannedRewardRisk != null -> "1:${String.format(Locale.US, "%.1f", live.plannedRewardRisk)}"
+                else -> "—"
             },
-            modifier = Modifier.weight(1f)
-        )
-        Box(
-            modifier = Modifier
-                .padding(horizontal = 2.dp)
-                .width(1.dp)
-                .height(28.dp)
-                .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
-        )
-        CalcCell(
-            label = "RETURN",
-            value = if (pctReturn == null) "—"
-                    else "${if (pctReturn >= 0) "+" else ""}${String.format(Locale.US, "%.2f", pctReturn)}%",
-            color = when {
-                pctReturn == null -> MaterialTheme.colorScheme.onSurfaceVariant
-                pctReturn >= 0    -> SuccessGreen
-                else              -> DangerRed
-            },
-            modifier = Modifier.weight(1f)
-        )
-        Box(
-            modifier = Modifier
-                .padding(horizontal = 2.dp)
-                .width(1.dp)
-                .height(28.dp)
-                .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
-        )
-        CalcCell(
-            label = "R:R",
-            value = if (rrRatio == null) "—" else "1 : ${rrRatio.format(2)}",
-            color = if (rrRatio == null) MaterialTheme.colorScheme.onSurfaceVariant
-                    else MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.weight(1f)
+            if (r != null) color(r) else MaterialTheme.colorScheme.onSurface,
+            Modifier.weight(1f)
         )
     }
 }
@@ -830,10 +1089,25 @@ private fun CalcCell(label: String, value: String, color: Color, modifier: Modif
 
 @Composable
 private fun DateChipRow(
-    selected: String,
-    customLabel: String,
-    onSelect: (String) -> Unit
+    day: LocalDate,
+    onToday: () -> Unit,
+    onYesterday: () -> Unit,
+    onPick: () -> Unit
 ) {
+    val today = LocalDate.now()
+    val selected = when (day) {
+        today -> "today"
+        today.minusDays(1) -> "yesterday"
+        else -> "custom"
+    }
+    val customLabel = day.format(DateTimeFormatter.ofPattern(if (day.year == today.year) "d MMM" else "d MMM yyyy", Locale.ENGLISH))
+    val onSelect: (String) -> Unit = { key ->
+        when (key) {
+            "today" -> onToday()
+            "yesterday" -> onYesterday()
+            else -> onPick()
+        }
+    }
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -1012,7 +1286,7 @@ private fun ScreenshotUploadButton(uri: String?, onPick: () -> Unit, onClear: ()
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = uri.substringAfterLast("/").take(32),
+                    text = "Screenshot attached",
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -1020,7 +1294,7 @@ private fun ScreenshotUploadButton(uri: String?, onPick: () -> Unit, onClear: ()
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = "Image selected",
+                    text = "Kept privately on this phone",
                     fontSize = 10.5.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

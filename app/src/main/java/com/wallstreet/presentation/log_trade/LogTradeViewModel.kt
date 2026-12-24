@@ -4,219 +4,212 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.wallstreet.core.constants.AppConstants
 import com.wallstreet.core.result.Result
+import com.wallstreet.core.storage.ScreenshotStore
+import com.wallstreet.domain.analytics.TodayStatus
 import com.wallstreet.domain.model.Strategy
 import com.wallstreet.domain.model.Trade
-import com.wallstreet.domain.model.TrendDirection
+import com.wallstreet.domain.model.TradeEmotion
 import com.wallstreet.domain.model.TradeType
+import com.wallstreet.domain.model.TrendDirection
 import com.wallstreet.domain.repository.AuthRepository
+import com.wallstreet.domain.repository.TradeRepository
+import com.wallstreet.domain.repository.TradingPlanRepository
 import com.wallstreet.domain.usecase.strategy.GetStrategyUseCase
 import com.wallstreet.domain.usecase.trade.AddTradeUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import timber.log.Timber
+import java.time.LocalDate
+import java.time.LocalTime
 
 class LogTradeViewModel(
     private val addTradeUseCase: AddTradeUseCase,
     private val authRepository: AuthRepository,
-    private val getStrategyUseCase: GetStrategyUseCase
+    private val getStrategyUseCase: GetStrategyUseCase,
+    private val tradeRepository: TradeRepository,
+    private val tradingPlanRepository: TradingPlanRepository,
+    private val screenshotStore: ScreenshotStore,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(LogTradeUiState())
     val uiState: StateFlow<LogTradeUiState> = _uiState.asStateFlow()
-
     val mistakes = AppConstants.mistakes
+
+    /** The trade being edited, exactly as saved. */
+    private var original: Trade? = null
+
+    /** Contract size last used for each symbol, so gold lots only have to be set up once. */
+    private var knownMultipliers: Map<String, Double> = emptyMap()
 
     init {
         observeStrategies()
+        observeJournal()
     }
 
     private fun observeStrategies() {
         viewModelScope.launch {
-            getStrategyUseCase().collect { list ->
-                _uiState.update { it.copy(strategies = list) }
+            getStrategyUseCase()
+                // Losing the live list (signed out, no permission) must not crash the form.
+                .catch { Timber.w(it, "Strategies unavailable") }
+                .collect { list -> _uiState.update { it.copy(strategies = list) } }
+        }
+    }
+
+    private fun observeJournal() {
+        val userId = authRepository.getCurrentUser()?.id ?: return
+        viewModelScope.launch {
+            combine(
+                tradeRepository.getAllTrades(userId),
+                tradingPlanRepository.observePlan(userId),
+            ) { trades, plan -> trades to plan }
+                .catch { Timber.w(it, "Journal context unavailable") }
+                .collect { (trades, plan) ->
+                    knownMultipliers = trades.sortedBy { it.tradeDate }
+                        .associate { it.symbol to it.multiplier }
+                    _uiState.update {
+                        it.copy(
+                            recentSymbols = trades.map { t -> t.symbol }.filter(String::isNotBlank)
+                                .distinct().take(MAX_RECENT_SYMBOLS),
+                            plan = plan,
+                            today = TodayStatus.of(trades, plan, LocalDate.now()),
+                        )
+                    }
+                }
+        }
+    }
+
+    /** Loads a saved trade into the form once; later calls (rotation) keep what was typed. */
+    fun startEditing(tradeId: String) {
+        if (original?.id == tradeId) return
+        viewModelScope.launch {
+            val trade = tradeRepository.getTrade(tradeId)
+            if (trade == null) {
+                _uiState.update { it.copy(error = "This trade no longer exists") }
+                return@launch
             }
+            original = trade
+            _uiState.update { TradeForm.fromTrade(trade, it.strategies, base = it) }
         }
     }
 
-    fun onImageSelected(uri: String) {
-        _uiState.update { it.copy(imageUri = uri) }
+    fun onImageSelected(uri: String) = _uiState.update { it.copy(imageUri = uri.ifBlank { null }) }
+
+    fun onTradeTypeChanged(tradeType: TradeType) = _uiState.update {
+        it.copy(
+            tradeType = tradeType,
+            exitPriceError = null, entryPriceError = null, stopLossError = null, targetError = null,
+        )
     }
 
-    fun onTradeTypeChanged(tradeType: TradeType) {
-        _uiState.update { it.copy(tradeType = tradeType, exitPriceError = null, entryPriceError = null) }
-    }
-
-    fun onTrendDirectionSelected(dir: TrendDirection) {
-        _uiState.update { state ->
-            val newDir = if (state.trendDirection == dir) null else dir
-            state.copy(trendDirection = newDir)
-        }
-    }
+    fun onTrendDirectionSelected(dir: TrendDirection) =
+        _uiState.update { it.copy(trendDirection = dir.takeIf { _ -> it.trendDirection != dir }) }
 
     fun onSymbolChanged(symbol: String) {
-        _uiState.update { it.copy(symbol = symbol.uppercase(), symbolError = null) }
-    }
-
-    fun onQuantityChanged(quantity: String) {
-        if (isValidDecimalInput(quantity)) {
-            _uiState.update { it.copy(quantity = quantity, quantityError = null) }
-        }
-    }
-
-    fun onEntryPriceChanged(price: String) {
-        if (isValidDecimalInput(price)) {
-            _uiState.update { it.copy(entryPrice = price, entryPriceError = null) }
-        }
-    }
-
-    fun onExitPriceChanged(price: String) {
-        if (isValidDecimalInput(price)) {
-            _uiState.update { it.copy(exitPrice = price, exitPriceError = null) }
-        }
-    }
-
-    fun onStrategySelected(strategy: Strategy) {
-        _uiState.update { it.copy(selectedStrategy = strategy) }
-    }
-
-    fun onMistakeToggled(mistake: String) {
+        val clean = symbol.uppercase()
         _uiState.update { state ->
-            val updated = if (state.selectedMistakes.contains(mistake)) {
-                state.selectedMistakes - mistake
-            } else {
-                state.selectedMistakes + mistake
-            }
-            state.copy(selectedMistakes = updated)
+            // Follow the symbol's usual contract size until the trader types one of their own.
+            val previousAuto = knownMultipliers[state.symbol]?.let(::multiplierText).orEmpty()
+            val followsSymbol = state.multiplier.isEmpty() || state.multiplier == previousAuto
+            state.copy(
+                symbol = clean,
+                symbolError = null,
+                multiplier = if (followsSymbol) knownMultipliers[clean]?.let(::multiplierText).orEmpty()
+                else state.multiplier,
+            )
         }
     }
 
-    fun onStopLossChanged(value: String) {
-        if (isValidDecimalInput(value)) {
-            _uiState.update { it.copy(stopLoss = value) }
-        }
+    private fun multiplierText(value: Double): String = if (value == 1.0) "" else TradeForm.plain(value)
+
+    fun onQuantityChanged(value: String) = decimal(value) { copy(quantity = it, quantityError = null) }
+    fun onEntryPriceChanged(value: String) =
+        decimal(value) { copy(entryPrice = it, entryPriceError = null, stopLossError = null, targetError = null) }
+    fun onExitPriceChanged(value: String) = decimal(value) { copy(exitPrice = it, exitPriceError = null, timeError = null) }
+    fun onStopLossChanged(value: String) = decimal(value) { copy(stopLoss = it, stopLossError = null) }
+    fun onTargetChanged(value: String) = decimal(value) { copy(target = it, targetError = null) }
+    fun onFeesChanged(value: String) = decimal(value) { copy(fees = it) }
+    fun onMultiplierChanged(value: String) = decimal(value) { copy(multiplier = it, multiplierError = null) }
+
+    private fun decimal(value: String, change: LogTradeUiState.(String) -> LogTradeUiState) {
+        val clean = TradeForm.cleanDecimal(value) ?: return
+        _uiState.update { it.change(clean) }
     }
 
-    fun onDateChange(timestamp: Long) {
-        _uiState.update { it.copy(tradeDate = timestamp) }
+    /** Fills in the quantity that risks exactly what the plan allows. */
+    fun onUseSuggestedQuantity(quantity: Double) =
+        _uiState.update { it.copy(quantity = TradeForm.plain(quantity), quantityError = null) }
+
+    fun onStrategySelected(strategy: Strategy?) = _uiState.update { it.copy(selectedStrategy = strategy) }
+
+    fun onMistakeToggled(mistake: String) = _uiState.update { state ->
+        val updated = if (mistake in state.selectedMistakes) state.selectedMistakes - mistake
+        else state.selectedMistakes + mistake
+        state.copy(selectedMistakes = updated)
     }
 
-    fun onCommentsAdded(comment: String) {
-        _uiState.update { it.copy(comments = comment) }
+    fun onDayChange(day: LocalDate) = _uiState.update {
+        it.copy(day = day, exitDay = it.exitDay?.takeIf { exit -> exit > day }, timeError = null)
     }
+
+    fun onEntryTimeChange(time: LocalTime?) = _uiState.update { it.copy(entryTime = time, timeError = null) }
+    fun onExitTimeChange(time: LocalTime?) =
+        _uiState.update { it.copy(exitTime = time, exitDay = if (time == null) null else it.exitDay, timeError = null) }
+
+    fun onExitDayChange(day: LocalDate) =
+        _uiState.update { it.copy(exitDay = day.takeIf { d -> d != it.day }, timeError = null) }
+
+    fun onEmotionSelected(emotion: TradeEmotion) =
+        _uiState.update { it.copy(emotion = emotion.takeIf { _ -> it.emotion != emotion }) }
+
+    fun onFollowedPlanSelected(followed: Boolean) =
+        _uiState.update { it.copy(followedPlan = followed.takeIf { _ -> it.followedPlan != followed }) }
+
+    fun onRatingSelected(rating: Int) =
+        _uiState.update { it.copy(rating = rating.takeIf { _ -> it.rating != rating }) }
+
+    fun onCommentsAdded(comment: String) = _uiState.update { it.copy(comments = comment) }
 
     fun onSaveTrade() {
+        if (_uiState.value.isLoading) return
         val user = authRepository.getCurrentUser()
         if (user == null) {
             _uiState.update { it.copy(error = "User not logged in") }
             return
         }
-        if (!validateForm()) return
+        _uiState.update { TradeForm.validate(it) }
+        if (_uiState.value.hasErrors) {
+            _uiState.update { it.copy(error = "Some fields need another look") }
+            return
+        }
 
+        _uiState.update { it.copy(isLoading = true, error = null) }
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
             val state = _uiState.value
-            val trade = Trade(
-                id = "",
-                userId = user.id,
-                symbol = state.symbol.uppercase(),
-                entryPrice = state.entryPrice.toDouble(),
-                exitPrice = state.exitPrice.toDoubleOrNull(),
-                quantity = state.quantity.toDouble(),
-                tradeType = state.tradeType,
-                profitLoss = calculateProfitLoss(
-                    state.entryPrice.toDouble(),
-                    state.exitPrice.toDoubleOrNull(),
-                    state.quantity.toDouble(),
-                    state.tradeType
-                ),
-                profitLossPercentage = calculateProfitLossPercentage(
-                    state.entryPrice.toDouble(),
-                    state.exitPrice.toDoubleOrNull(),
-                    state.tradeType
-                ),
-                strategyId = state.selectedStrategy?.id,
-                strategy = state.selectedStrategy?.name ?: "",
-                notes = state.comments,
-                comments = state.comments,
-                imageUrl = state.imageUri,
-                tradeDate = state.tradeDate,
-                createAt = System.currentTimeMillis(),
-                mistakes = state.selectedMistakes.toList(),
-                trendDirection = state.trendDirection
-            )
-            val result = addTradeUseCase(trade)
+            val before = original
+            val image = screenshotStore.keep(state.imageUri)
+            val trade = TradeForm.toTrade(state, user.id, image, before)
+
+            val result = if (before == null) addTradeUseCase(trade) else tradeRepository.updateTrade(trade)
             when (result) {
                 is Result.Error -> _uiState.update { it.copy(error = result.message, isLoading = false) }
                 is Result.Success -> {
-                    val strategies = _uiState.value.strategies
-                    _uiState.value = LogTradeUiState(strategies = strategies, success = true)
+                    if (before?.imageUrl != null && before.imageUrl != image) screenshotStore.discard(before.imageUrl)
+                    original = null
+                    _uiState.value = LogTradeUiState(strategies = state.strategies, success = true)
                 }
                 Result.Loading -> Unit
             }
         }
     }
 
-    private fun validateForm(): Boolean {
-        val state = _uiState.value
-        var isValid = true
+    fun resetSuccess() = _uiState.update { it.copy(success = false) }
 
-        if (state.symbol.isBlank()) {
-            _uiState.update { it.copy(symbolError = "Symbol is required") }
-            isValid = false
-        }
-        if (state.quantity.isBlank() || state.quantity.toDoubleOrNull()?.let { it < 0.01 } != false) {
-            _uiState.update { it.copy(quantityError = "Quantity must be at least 0.01") }
-            isValid = false
-        }
-        if (state.entryPrice.isBlank() || state.entryPrice.toDoubleOrNull()?.let { it <= 0 } != false) {
-            _uiState.update { it.copy(entryPriceError = "Entry price must be greater than 0") }
-            isValid = false
-        }
-        if (state.exitPrice.isNotEmpty()) {
-            val exitVal = state.exitPrice.toDoubleOrNull()
-            if (exitVal == null || exitVal <= 0) {
-                _uiState.update { it.copy(exitPriceError = "Exit price must be greater than 0") }
-                isValid = false
-            }
-        }
-        return isValid
-    }
-
-    private fun calculateProfitLoss(
-        entryPrice: Double,
-        exitPrice: Double?,
-        quantity: Double,
-        tradeType: TradeType
-    ): Double? {
-        if (exitPrice == null) return null
-        return when (tradeType) {
-            TradeType.LONG -> (exitPrice - entryPrice) * quantity
-            TradeType.SHORT -> (entryPrice - exitPrice) * quantity
-        }
-    }
-
-    private fun calculateProfitLossPercentage(
-        entryPrice: Double,
-        exitPrice: Double?,
-        tradeType: TradeType
-    ): Double? {
-        if (exitPrice == null) return null
-        return when (tradeType) {
-            TradeType.LONG -> ((exitPrice - entryPrice) / entryPrice) * 100
-            TradeType.SHORT -> ((entryPrice - exitPrice) / entryPrice) * 100
-        }
-    }
-
-    private fun isValidDecimalInput(input: String): Boolean {
-        if (input.isEmpty()) return true
-        return input.matches(Regex("^\\d*\\.?\\d{0,4}\$"))
-    }
-
-    fun resetSuccess() {
-        _uiState.update {
-            it.copy(success = false)
-        }
+    private companion object {
+        const val MAX_RECENT_SYMBOLS = 6
     }
 }
